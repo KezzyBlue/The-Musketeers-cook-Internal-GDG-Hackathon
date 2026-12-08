@@ -1,6 +1,6 @@
 import { Type, Schema } from "@google/genai";
 
-// Schema Kiểm tra Giỏ hàng BNPL 
+// 1. Schema Kiểm tra Giỏ hàng BNPL
 export const bnplCartSchema: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -18,6 +18,11 @@ export const bnplCartSchema: Schema = {
     itemName: {
       type: Type.STRING,
       description: "Tên sản phẩm chính trong đơn hàng",
+      nullable: true,
+    },
+    itemPrice: {
+      type: Type.INTEGER,
+      description: "Giá mua thẳng / giá đơn hàng gốc trước khi cộng lãi suất hoặc phí chuyển đổi kỳ hạn (VNĐ). Nếu ảnh không hiển thị riêng thì để null.",
       nullable: true,
     },
     totalPayable: {
@@ -48,7 +53,8 @@ export const bnplCartSchema: Schema = {
   },
   required: ["screenType"],
 };
-// Schema Ghi nhận Chi tiêu
+
+// 2. Schema Ghi nhận Chi tiêu
 export const expenseSchema: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -59,11 +65,7 @@ export const expenseSchema: Schema = {
     },
     amount: {
       type: Type.INTEGER,
-      description: "Số tiền bị trừ bằng VNĐ, số nguyên dương, bỏ dấu chấm/phẩy ngăn cách",
-    },
-    merchant: {
-      type: Type.STRING,
-      description: "Tên cửa hàng, quán ăn hoặc người nhận tiền. null nếu ảnh không ghi rõ",
+      description: "Số tiền bị trừ bằng VNĐ, số nguyên dương, bỏ dấu chấm/phẩy ngăn cách. null nếu không rõ",
       nullable: true,
     },
     category: {
@@ -82,7 +84,8 @@ export const expenseSchema: Schema = {
         "Trả nợ / Trả góp",
         "Khác",
       ],
-      description: "Chọn đúng 1 danh mục phù hợp nhất",
+      description: "Chọn đúng 1 danh mục phù hợp nhất. null nếu không phải giao dịch chi tiêu",
+      nullable: true,
     },
     paymentMethod: {
       type: Type.STRING,
@@ -93,12 +96,12 @@ export const expenseSchema: Schema = {
     transactionDate: {
       type: Type.STRING,
       description:
-        "Ngày giao dịch dạng DD-MM-YYYY. Thiếu năm thì dùng năm hiện tại. Không có ngày thì null, không suy đoán",
+        "Ngày giao dịch dạng YYYY-MM-DD. Thiếu năm thì dùng năm hiện tại được cung cấp trong prompt. Không có ngày thì null, không suy đoán",
       nullable: true,
     },
     transactionTime: {
       type: Type.STRING,
-      description: "Giờ giao dịch dạng HH:mm nếu có trong ảnh",
+      description: "Giờ giao dịch dạng HH:mm (24 giờ) nếu có trong ảnh",
       nullable: true,
     },
     transactionId: {
@@ -107,10 +110,10 @@ export const expenseSchema: Schema = {
       nullable: true,
     },
   },
-  required: ["isDeduction", "amount", "category"],
+  required: ["isDeduction"],
 };
 
-// Schema Ghi nhận Thu nhập
+// 3. Schema Ghi nhận Thu nhập
 export const incomeSchema: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -121,22 +124,35 @@ export const incomeSchema: Schema = {
     },
     amount: {
       type: Type.INTEGER,
-      description: "Số tiền nhận được bằng VNĐ, số nguyên dương, bỏ dấu chấm/phẩy ngăn cách",
+      description: "Số tiền nhận được bằng VNĐ, số nguyên dương, bỏ dấu chấm/phẩy ngăn cách. null nếu không rõ",
+      nullable: true,
     },
     sender: {
       type: Type.STRING,
       description: "Tên người gửi hoặc đơn vị chuyển tiền. null nếu ảnh không ghi rõ",
       nullable: true,
     },
+    incomeCategory: {
+      type: Type.STRING,
+      enum: [
+        "Lương / Làm thêm",
+        "Gia đình trợ cấp",
+        "Học bổng / Thưởng",
+        "Thu nợ / Hoàn tiền",
+        "Khác",
+      ],
+      description: "Phân loại nguồn thu phù hợp nhất dựa trên người gửi/nội dung. null nếu không phải giao dịch thu nhập",
+      nullable: true,
+    },
     transactionDate: {
       type: Type.STRING,
       description:
-        "Ngày nhận tiền dạng DD-MM-YYYY. Thiếu năm thì dùng năm hiện tại. Không có ngày thì null, không suy đoán",
+        "Ngày nhận tiền dạng YYYY-MM-DD. Thiếu năm thì dùng năm hiện tại được cung cấp trong prompt. Không có ngày thì null, không suy đoán",
       nullable: true,
     },
     transactionTime: {
       type: Type.STRING,
-      description: "Giờ nhận tiền dạng HH:mm (24 giờ) nếu có trong ảnh.",
+      description: "Giờ nhận tiền dạng HH:mm (24 giờ) nếu có trong ảnh",
       nullable: true,
     },
     transactionId: {
@@ -145,5 +161,5 @@ export const incomeSchema: Schema = {
       nullable: true,
     },
   },
-  required: ["isIncome", "amount", "incomeCategory"],
+  required: ["isIncome"],
 };
