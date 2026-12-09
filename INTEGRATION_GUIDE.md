@@ -29,5 +29,5 @@ const USER_ID = '<id-user-demo>';                              // id trong bản
 ## Ghi chú
 
 - Sau khi Backend lưu thành công, frontend ghi một bản sao vào dữ liệu trên máy để các trang chưa có API (Sổ giao dịch, Mục tiêu, Tổng quan) cập nhật ngay. Thẻ sức khỏe ví và danh sách khoản nợ trong Review Card lấy từ `GET /api/dashboard`.
-- Không có Backend (GitHub Pages, Vercel tĩnh, mở file): để `API_BASE_URL = ''`, 7 API chạy ngay trong trình duyệt bằng cùng engine `cashflow.ts` + `anomaly.ts` (`js/engine.js`). Sửa engine thì chép `.ts` mới vào `engine/` rồi chạy `node tools/build-engine.mjs`.
-- Các việc Backend cần làm trước (cột thiếu, schema, userId demo): xem `TEAM_SYNC_REPORT.md`.
+- Không có Backend (GitHub Pages, Vercel tĩnh, mở file): để `API_BASE_URL = ''`, 7 API chạy ngay trong trình duyệt bằng cùng engine `cashflow.ts` + `anomaly.ts` (`js/engine.js`, bản JS biên dịch nguyên văn từ hai tệp này trên nhánh `main`). Khi Backend sửa engine trên `main`, cần biên dịch lại `js/engine.js` để kết quả giả lập khớp Backend.
+- Backend cần làm trước: tạo 7 route `app/api/**`; thêm cột `bnplCart.itemPrice`, `bnplCart.cooldownUntil`, `goals.bnplCartId`, `goals.name`, `goals.dailySavingAmount`; đổi `bnplCartLog.bnplCardId` thành `bnplCartId`; giữ `merchant` trong `expenseSchema`; truyền `estimatedDailySpend` vào `buildUserProfile`; tạo user demo và báo `userId`.

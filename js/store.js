@@ -593,7 +593,7 @@ window.FG = window.FG || {};
       profile: {
         currentBalance: FG.calc.available(FG.auth.currentUser(), txs, goals),
         minLivingBudget: profile.buffer || 0,
-        // Backend chưa có cột này (xem TEAM_SYNC_REPORT.md): bản giả lập tính từ "chi sinh hoạt/tháng" ở trang Thiết lập
+        // Backend chưa có cột này (buildUserProfile chưa truyền): bản giả lập tính từ "chi sinh hoạt/tháng" ở trang Thiết lập
         estimatedDailySpend: Math.round((profile.livingMonthly || 0) / 30),
         expectedIncomes: profile.income > 0 ? [{ name: profile.incomeLabel || 'Thu nhập hàng tháng', amount: profile.income, dayOfMonth: profile.payday || 1 }] : [],
         fixedExpenses: (profile.fixed || []).map((f) => ({ name: f.name, amount: f.amount, dayOfMonth: f.day })),

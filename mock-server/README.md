@@ -48,4 +48,4 @@ Server không gọi Gemini; `/api/ocr/extract` trả JSON mẫu sau 1,2 giây, c
 
 ## Cách hoạt động
 
-7 API chạy chính `FG.backendLocal` (js/store.js) trong sandbox `node:vm`, tính bằng engine `cashflow.ts` + `anomaly.ts` của Backend (bản JS ở `js/engine.js`, dựng bằng `node tools/build-engine.mjs`). Vì vậy JSON của server, của chế độ giả lập trong trình duyệt và của Backend thật cùng cấu trúc. Dữ liệu nằm ở `mock-server/data.json` (đã có trong `.gitignore`).
+7 API chạy chính `FG.backendLocal` (js/store.js) trong sandbox `node:vm`, tính bằng engine `cashflow.ts` + `anomaly.ts` của Backend (bản JS ở `js/engine.js`, biên dịch nguyên văn từ hai tệp này trên nhánh `main`). Vì vậy JSON của server, của chế độ giả lập trong trình duyệt và của Backend thật cùng cấu trúc. Dữ liệu nằm ở `mock-server/data.json` (đã có trong `.gitignore`).
