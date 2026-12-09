@@ -1,0 +1,18 @@
+# Dev / AI / OS / Local
+.superdesign/tmp/
+graphify-out/
+.claude/
+.impeccable/
+.DS_Store
+Thumbs.db
+.env
+.env.local
+node_modules/
+mock-server/data.json
+
+# File thừa & tài liệu nội bộ không đưa lên nhánh front_end
+docs/
+mock/
+TEAM_SYNC_REPORT.md
+engine/
+tools/

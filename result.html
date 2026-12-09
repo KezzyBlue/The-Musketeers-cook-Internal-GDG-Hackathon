@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ghi thu chi trong vài giây và xem trước số dư 30 ngày tới, để biết ngày nào tiền xuống thấp nhất.">
+  <meta name="theme-color" content="#090E1B">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FinGuard">
+  <meta property="og:title" content="FinGuard: biết trước ngày nào tiền xuống thấp nhất">
+  <meta property="og:description" content="Ghi thu chi trong vài giây và xem trước số dư 30 ngày tới, để biết ngày nào tiền xuống thấp nhất.">
+  <meta property="og:image" content="https://tsasgra.github.io/demo_website/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Biểu đồ số dư 30 ngày tới của FinGuard, đánh dấu ngày tiền xuống thấp nhất">
+  <meta property="og:locale" content="vi_VN">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Kết quả kiểm tra · FinGuard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Big+Shoulders+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body data-page="result">
+  <header class="topbar" id="topbar"></header>
+
+  <main>
+    <a class="link back" href="guard.html" id="backLink"></a>
+
+    <div id="empty" hidden class="panel res-empty">
+      <h1>Chưa có giỏ hàng nào để kiểm tra</h1>
+      <p>Thả ảnh trang thanh toán trả góp, FinGuard sẽ cho bạn biết số dư 60 ngày tới nếu chốt đơn.</p>
+      <a class="btn btn-primary btn-lg" href="guard.html" id="emptyBtn"></a>
+    </div>
+
+    <p id="loading" class="res-loading" hidden role="status">Đang tính số dư 60 ngày tới nếu chốt đơn…</p>
+
+    <div id="loadErr" hidden class="panel res-empty" role="alert">
+      <h1>Chưa kiểm tra được giỏ hàng</h1>
+      <p id="loadErrMsg"></p>
+      <button class="btn btn-primary" type="button" id="retry">Thử lại</button>
+    </div>
+
+    <div id="res" hidden>
+      <!-- Khối 1: kết luận (health.severity + cashflow.status), điểm sức khỏe, nguyên nhân gốc, lời khuyên Gemini -->
+      <section class="verdict" id="verdict" aria-labelledby="vdTitle">
+        <div class="vd-top" id="vdTop"></div>
+        <div class="vd-main">
+          <div>
+            <h1 class="vd-h" id="vdTitle"></h1>
+            <p class="vd-num num" id="vdNum"></p>
+            <p class="vd-sub" id="vdSub"></p>
+          </div>
+          <div class="vd-score" id="vdScore"></div>
+        </div>
+        <p class="vd-nudge" id="vdNudge"></p>
+      </section>
+
+      <div class="res-grid">
+        <!-- Khối 2: biểu đồ 60 ngày từ cashflow.timeline -->
+        <section class="section res-chart" aria-labelledby="chartTitle">
+          <div class="sec-head">
+            <h2 id="chartTitle">Số dư 60 ngày tới</h2>
+            <ul class="fc-legend" id="legend"></ul>
+          </div>
+          <p class="sec-sub" id="chartSub"></p>
+          <div class="chart-wrap">
+            <svg class="chart fc" id="chart" role="img" aria-label="Biểu đồ số dư 60 ngày tới, nếu chốt đơn và nếu không mua"></svg>
+            <div class="tip" id="tip" hidden></div>
+          </div>
+          <ul class="fc-notes" id="fcNotes"></ul>
+          <div class="item-card" id="itemCard"></div>
+        </section>
+
+        <!-- Khối 3: 3 nút quyết định, gọi POST /api/bnpl/confirm -->
+        <aside class="res-act" aria-labelledby="actTitle">
+          <h2 id="actTitle">Bạn muốn làm gì?</h2>
+          <div class="acts" id="acts"></div>
+          <p class="err" id="actErr" aria-live="polite"></p>
+        </aside>
+      </div>
+
+      <!-- Khối 4: chi tiết rủi ro (health.metrics + health.alerts), thu gọn mặc định -->
+      <section class="section risk" aria-labelledby="riskToggle">
+        <h2 class="risk-h"><button type="button" class="risk-toggle" id="riskToggle" aria-expanded="false" aria-controls="riskBody"></button></h2>
+        <div id="riskBody" hidden></div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="tabbar" id="tabbar" aria-label="Điều hướng"></nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/cashflow.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/result.js"></script>
+</body>
+</html>
