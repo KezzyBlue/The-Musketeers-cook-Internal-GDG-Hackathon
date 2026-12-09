@@ -178,11 +178,15 @@
   // Ô "Đã thu": khi tháng chưa có khoản thu, nói ngày dự kiến nhận (theo hồ sơ thu nhập) thay vì hiện "0 đ"
   function incomeCell(income) {
     if (income) return `<dd class="num is-income">+${num(income)}<small>đ</small></dd>`;
-    if (month === FG.month.current() && profile.income) {
+    const incs = FG.cashflow.incomesOf(profile);
+    if (month === FG.month.current() && incs.length) {
       const [y, m] = month.split('-').map(Number);
-      const day = Math.min(profile.payday || 1, new Date(y, m, 0).getDate());
-      const due = month + '-' + String(day).padStart(2, '0');
-      const what = `<span class="hint">${FG.esc(profile.incomeLabel || 'Thu nhập hàng tháng')}, ${num(profile.income)} đ</span>`;
+      const last = new Date(y, m, 0).getDate();
+      const dated = incs.map((x) => ({ ...x, due: month + '-' + String(Math.min(x.dayOfMonth || 1, last)).padStart(2, '0') })).sort((a, b) => (a.due < b.due ? -1 : 1));
+      // nguồn sắp về gần nhất; đã qua hết thì nhắc nguồn đầu tháng
+      const x = dated.find((i) => i.due >= FG.date.today()) || dated[0];
+      const due = x.due;
+      const what = `<span class="hint">${FG.esc(x.name || 'Thu nhập hàng tháng')}, ${num(x.amount)} đ</span>`;
       return due >= FG.date.today()
         ? `<dd class="is-text">Dự kiến ngày ${FG.date.short(due)}${what}</dd>`
         : `<dd class="is-text">Chưa ghi khoản thu ngày ${FG.date.short(due)}${what}</dd>`;
@@ -294,7 +298,7 @@
       if (fc.status === 'danger') $('fcChart').classList.add('is-danger');
       if (fc.status === 'warning') $('fcChart').classList.add('is-warn');
       const mk = fc.firstNegative || fc.firstBelow;
-      $('flowNote').textContent = `Dự báo từ số dư khả dụng hôm nay, ${profile.income ? `thu nhập ngày ${profile.payday} hàng tháng, ` : ''}chi cố định, các kỳ trả góp và khoảng ${num(fc.daily)} đ chi sinh hoạt mỗi ngày.`;
+      $('flowNote').textContent = `Dự báo từ số dư khả dụng hôm nay, ${FG.cashflow.incomesOf(profile).length ? `thu nhập ngày ${FG.cashflow.incomesOf(profile).map((x) => x.dayOfMonth).join(', ')} hàng tháng, ` : ''}chi cố định, các kỳ trả góp và khoảng ${num(fc.daily)} đ chi sinh hoạt mỗi ngày.`;
       fcChart.draw({
         lines: [{ series: fc.series, cls: 'fc-main', label: 'Dự báo' }],
         buffer: fc.buffer,

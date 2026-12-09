@@ -436,6 +436,7 @@
     $('rcTitle').textContent = inc ? 'Kiểm tra khoản thu' : 'Kiểm tra khoản chi';
     $('rcSave').textContent = inc ? 'Lưu khoản thu' : 'Lưu khoản chi';
     $('rcPartyLbl').textContent = inc ? 'Người gửi' : 'Nơi chi tiền';
+    $('rcOverrideTxt').textContent = inc ? 'Tôi xác nhận đây là khoản thu thật' : 'Tôi xác nhận đây là khoản chi thật';
     $('rcShot').hidden = !thumb;
     $('rcShot').innerHTML = thumb ? `<img src="${thumb}" alt="Ảnh vừa quét">` : '';
     FG.money.set($('rcAmount'), d.amount || 0);
