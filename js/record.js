@@ -211,6 +211,7 @@
     renderCategories();
     renderQuick();
     showError('');
+    paintDebtPick();
   }
 
   // ----- Số tiền: tự thu nhỏ cỡ chữ khi số dài -----
@@ -231,6 +232,7 @@
     amountInput.style.width = Math.ceil(w + 6) + 'px';
   }
   function setAmount(n) {
+    if (n && isDebtPay() && !$('debtSel').value) pickDebt($('debtSel'), n);
     amountInput.value = n ? num(n) : '';
     fitAmount();
     showError('');
@@ -273,7 +275,14 @@
     state.category[state.type] = e.target.value;
     $('catGrid').querySelectorAll('.is-ai').forEach((t) => t.classList.remove('is-ai'));
     $('catField').classList.remove('need-pick');
+    paintDebtPick();
   });
+  // Ghi tay khoản "Trả nợ / Trả góp": chọn khoản nợ đang trả để gửi kèm linkedBnplCartId
+  const isDebtPay = () => !editing && state.type === 'expense' && state.category.expense === 'installment';
+  function paintDebtPick() {
+    $('debtWrap').hidden = !isDebtPay();
+    if (isDebtPay() && !$('debtSel').options.length) fillDebts($('debtSel'), amountValue());
+  }
 
   // ----- Quét ảnh hóa đơn / biến động số dư: POST /api/ocr/extract (mode "expense" | "income") -> Review Card -----
   $('scanIc').innerHTML = FG.icon('scan', 22);
@@ -298,6 +307,9 @@
       try {
         const img = await FG.image.compress(file);
         const small = await FG.image.compress(file, 360, 0.72);
+        // chỉ dùng blob (gửi đi, đổi sang data URL): bỏ ngay object URL để không rò bộ nhớ
+        URL.revokeObjectURL(img.url);
+        URL.revokeObjectURL(small.url);
         const res = await FG.backend.ocrExtract(img.blob, state.type, (file.name || 'image').replace(/\.\w+$/, '') + '.jpg');
         openReview(res, await toDataURL(small.blob));
       } catch (e) {
@@ -323,13 +335,20 @@
     DUPLICATE_TRANSACTION: 'Giao dịch này đã được ghi nhận trước đó (trùng mã giao dịch).',
   };
   const FIELD_OF = { MISSING_AMOUNT: 'amount', MISSING_DATE: 'transactionDate', INVALID_DATE: 'transactionDate', FUTURE_DATE: 'transactionDate' };
-  const rc = { mode: 'expense', data: {}, debts: null, serverReason: null };
+  const rc = { mode: 'expense', data: {}, serverReason: null, override: false };
   const rcModal = $('rcModal');
   $('rcClose').innerHTML = FG.icon('x', 18);
   $('rcPay').innerHTML = FG.PAYMENT_METHODS.map((p) => `<label class="chip"><input type="radio" name="rcPay" value="${p.code}"><span>${p.name}</span></label>`).join('');
   FG.money.bind($('rcAmount'), () => ((rc.serverReason = null), paintReview()));
   ['rcDate', 'rcTime', 'rcRef', 'rcParty'].forEach((id) => $(id).addEventListener('input', () => ((rc.serverReason = null), paintReview())));
-  $('rcPay').addEventListener('change', paintReview);
+  $('rcPay').addEventListener('change', () => ((rc.serverReason = null), paintReview()));
+  $('rcDate').max = FG.date.today();
+  // Gemini nhận nhầm loại ảnh: người dùng tự xác nhận đây là khoản chi/thu thật để nhập tiếp
+  $('rcOverride').addEventListener('change', (e) => {
+    rc.override = e.target.checked;
+    rc.serverReason = null;
+    paintReview();
+  });
   $('rcCats').addEventListener('change', () => {
     $('rcCats').querySelectorAll('.is-ai').forEach((t) => t.classList.remove('is-ai'));
     paintReview();
@@ -348,8 +367,8 @@
       transactionId: $('rcRef').value.trim() || null,
     };
     if (rc.mode === 'expense')
-      return { isDeduction: !!rc.data.isDeduction, ...base, merchant: $('rcParty').value.trim() || null, category: rcCategory(), paymentMethod: ($('rcPay').querySelector('input:checked') || {}).value || null };
-    return { isIncome: !!rc.data.isIncome, ...base, sender: $('rcParty').value.trim() || null, incomeCategory: rcCategory() };
+      return { isDeduction: !!rc.data.isDeduction || rc.override, ...base, merchant: $('rcParty').value.trim() || null, category: rcCategory(), paymentMethod: ($('rcPay').querySelector('input:checked') || {}).value || null };
+    return { isIncome: !!rc.data.isIncome || rc.override, ...base, sender: $('rcParty').value.trim() || null, incomeCategory: rcCategory() };
   }
   // Lỗi hiện tại: chi tiêu chạy đúng parseExpenseOcr của Backend (FG.engine), thu nhập theo luật của /transactions/income
   function reviewReason(j) {
@@ -359,12 +378,20 @@
       return p.ok ? null : p.reason;
     }
     if (!j.isIncome) return 'NOT_AN_INCOME';
-    return j.amount > 0 ? null : 'MISSING_AMOUNT';
+    if (!(j.amount > 0)) return 'MISSING_AMOUNT';
+    // Ngày thu nhập: cùng luật với chi tiêu (parseExpenseOcr)
+    const d = j.transactionDate;
+    if (!d) return 'MISSING_DATE';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || FG.date.iso(FG.date.parse(d)) !== d) return 'INVALID_DATE';
+    if (d > FG.date.today()) return 'FUTURE_DATE';
+    return null;
   }
   function paintReview() {
     const j = reviewJson();
     const reason = reviewReason(j);
     const locked = reason === 'NOT_A_DEDUCTION' || reason === 'NOT_AN_INCOME';
+    $('rcOverrideWrap').hidden = !locked && !rc.override;
+    $('rcOverride').checked = rc.override;
     const field = FIELD_OF[reason];
     $('rcForm').querySelectorAll('[data-f]').forEach((el) => {
       const bad = el.dataset.f === field;
@@ -379,22 +406,24 @@
     // Danh mục "Trả nợ / Trả góp": chọn khoản nợ đang trả (activeDebts) -> linkedBnplCartId
     const isDebt = rc.mode === 'expense' && j.category === 'Trả nợ / Trả góp';
     $('rcDebtWrap').hidden = !isDebt;
-    if (isDebt && rc.debts === null) loadDebts();
+    if (isDebt && !$('rcDebt').options.length) fillDebts($('rcDebt'), j.amount);
     $('rcCatHint').textContent = j[rc.mode === 'expense' ? 'category' : 'incomeCategory'] ? '' : '(AI chưa đoán được, chọn giúp 1 danh mục)';
   }
-  async function loadDebts() {
-    rc.debts = [];
-    $('rcDebt').innerHTML = '<option value="">Đang tải khoản nợ…</option>';
-    try {
-      rc.debts = (await FG.backend.dashboard()).activeDebts || [];
-    } catch (e) {}
-    $('rcDebt').innerHTML =
+  // Khoản nợ đang trả (activeDebts của GET /api/dashboard), dùng chung cho Review Card và form nhập tay
+  let debtList = null;
+  async function fillDebts(sel, amount) {
+    sel.innerHTML = '<option value="">Đang tải khoản nợ…</option>';
+    if (!debtList) debtList = FG.backend.dashboard().then((d) => d.activeDebts || [], () => []);
+    const list = await debtList;
+    sel.innerHTML =
       '<option value="">Không gắn với khoản nợ nào</option>' +
-      rc.debts.map((d) => `<option value="${FG.esc(d.id)}">${FG.esc(d.itemName || FG.provider(d.provider))} · ${FG.esc(FG.provider(d.provider))}, còn ${d.remainingTerms}/${d.selectedTerm} kỳ × ${num(d.amountPerTerm)} đ</option>`).join('');
-    // tự chọn khoản có tiền mỗi kỳ khớp số tiền trên hóa đơn
-    const amt = FG.money.parse($('rcAmount').value);
-    const hit = rc.debts.find((d) => d.amountPerTerm === amt);
-    if (hit) $('rcDebt').value = String(hit.id);
+      list.map((d) => `<option value="${FG.esc(d.id)}">${FG.esc(d.itemName || FG.provider(d.provider))} · ${FG.esc(FG.provider(d.provider))}, còn ${d.remainingTerms}/${d.selectedTerm} kỳ × ${num(d.amountPerTerm)} đ</option>`).join('');
+    pickDebt(sel, amount);
+  }
+  // tự chọn khoản có tiền mỗi kỳ khớp số tiền đang nhập
+  async function pickDebt(sel, amount) {
+    const hit = debtList && (await debtList).find((d) => d.amountPerTerm === amount);
+    if (hit) sel.value = String(hit.id);
   }
 
   function openReview(res, thumb) {
@@ -402,6 +431,7 @@
     rc.mode = res.mode === 'income' ? 'income' : 'expense';
     rc.data = d;
     rc.serverReason = null;
+    rc.override = false;
     const inc = rc.mode === 'income';
     $('rcTitle').textContent = inc ? 'Kiểm tra khoản thu' : 'Kiểm tra khoản chi';
     $('rcSave').textContent = inc ? 'Lưu khoản thu' : 'Lưu khoản chi';
@@ -424,7 +454,7 @@
         <span><i style="background:color-mix(in srgb,${c.color} 24%,transparent);color:${c.color}">${FG.icon(c.icon, 15)}</i><span class="t-name">${FG.esc(c.name)}</span></span></label>`
       )
       .join('');
-    rc.debts = null;
+    $('rcDebt').innerHTML = '';
     $('rcErr').textContent = '';
     // lỗi parseCheck do Backend trả kèm kết quả OCR được hiện ngay (paintReview tính lại khi người dùng sửa)
     paintReview();
@@ -442,7 +472,7 @@
     try {
       if (rc.mode === 'expense')
         await FG.backend.saveExpense(j, { linkedBnplCartId: j.category === 'Trả nợ / Trả góp' ? $('rcDebt').value : null, note: j.merchant || '', account: FG.paymentAccount(j.paymentMethod) });
-      else await FG.backend.saveIncome(j, { note: j.sender || '', account: state.account === 'cash' ? 'bank' : state.account });
+      else await FG.backend.saveIncome(j, { note: j.sender || '', account: state.account });
       closeReview();
       FG.toast('Đã ghi nhận thành công');
       await refresh();
@@ -492,7 +522,7 @@
         return;
       }
       // Ghi mới đi qua đúng API Backend: POST /api/transactions/expense | income
-      const extra = { note: data.note, account: data.account, category: data.category };
+      const extra = { note: data.note, account: data.account, category: data.category, linkedBnplCartId: isDebtPay() ? $('debtSel').value : null };
       const res =
         state.type === 'income'
           ? await FG.backend.saveIncome({ isIncome: true, amount, sender: null, incomeCategory: FG.schemaCategory(data.category), transactionDate: date, transactionTime: null, transactionId: null }, extra)
@@ -501,6 +531,11 @@
       // Giữ loại, danh mục, tài khoản, ngày để ghi tiếp khoản sau cho nhanh
       setAmount(0);
       $('note').value = '';
+      if (extra.linkedBnplCartId) {
+        debtList = null; // số kỳ còn lại vừa đổi
+        $('debtSel').innerHTML = '';
+        paintDebtPick();
+      }
       amountInput.focus();
       FG.toast(`Đã ghi nhận thành công ${num(amount)} đ${date === FG.date.today() ? '' : ' vào ngày ' + FG.date.short(date)}`);
       const saved = res.expense || res.income;

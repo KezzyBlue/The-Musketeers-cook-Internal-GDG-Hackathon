@@ -77,6 +77,7 @@ window.FG = window.FG || {};
     const dot = hv.querySelector('.hdot');
     svg.onpointermove = svg.onpointerdown = (e) => {
       const r = svg.getBoundingClientRect();
+      if (!r.width) return;
       const px = ((e.clientX - r.left) / r.width) * W;
       const i = Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1))));
       const s = series[i];
@@ -123,7 +124,7 @@ window.FG = window.FG || {};
     for (let v = y0; v <= y1 + 1; v += step)
       g += `<line class="grid-l" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${pad.l - 10}" y="${y(v) + 4}" text-anchor="end">${v ? FG.fmt.short(v) : '0'}</text>`;
     // vùng dưới mức tối thiểu (từ mức tối thiểu xuống đáy trục)
-    if (o.buffer) g += `<rect class="fc-zone" x="${pad.l}" y="${y(o.buffer)}" width="${W - pad.l - pad.r}" height="${base - y(o.buffer)}"/><line class="fc-buf" x1="${pad.l}" x2="${W - pad.r}" y1="${y(o.buffer)}" y2="${y(o.buffer)}"/><text class="ax fc-buf-t" x="${W - pad.r}" y="${y(o.buffer) - 6}" text-anchor="end">Mức tối thiểu ${FG.fmt.short(o.buffer)}</text>`;
+    if (o.buffer) g += `<rect class="fc-zone" x="${pad.l}" y="${y(o.buffer)}" width="${W - pad.l - pad.r}" height="${base - y(o.buffer)}"/><line class="fc-buf" x1="${pad.l}" x2="${W - pad.r}" y1="${y(o.buffer)}" y2="${y(o.buffer)}"/><text class="ax fc-buf-t" x="${W - pad.r}" y="${y(o.buffer) < pad.t + 18 ? y(o.buffer) + 14 : y(o.buffer) - 6}" text-anchor="end">Mức tối thiểu ${FG.fmt.short(o.buffer)}</text>`;
     if (y0 < 0) g += `<line class="zero" x1="${pad.l}" x2="${W - pad.r}" y1="${y(0)}" y2="${y(0)}"/>`;
     const every = n > 40 ? 10 : 7;
     for (let i = 0; i < n; i += every) {
@@ -166,6 +167,7 @@ window.FG = window.FG || {};
     const cross = hv.querySelector('.cross');
     svg.onpointermove = svg.onpointerdown = (e) => {
       const r = svg.getBoundingClientRect();
+      if (!r.width) return;
       const px = ((e.clientX - r.left) / r.width) * W;
       const i = Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1))));
       hv.style.display = '';
@@ -200,10 +202,21 @@ window.FG = window.FG || {};
     };
   }
 
+  // Màn hình cảm ứng không có pointerleave: chạm ra ngoài biểu đồ thì ẩn khung chú thích
+  function hideOnOutside(svg, tip) {
+    document.addEventListener('pointerdown', (e) => {
+      if (svg.contains(e.target) || tip.contains(e.target)) return;
+      tip.hidden = true;
+      const hv = svg.querySelector('.hover');
+      if (hv) hv.style.display = 'none';
+    });
+  }
+
   FG.charts = {
     forecast(svg, tip) {
       let opts = null;
       let w = 0;
+      hideOnOutside(svg, tip);
       new ResizeObserver(() => {
         if (opts && svg.clientWidth !== w) {
           w = svg.clientWidth;
@@ -222,6 +235,7 @@ window.FG = window.FG || {};
     mount(svg, tip) {
       let series = null;
       let w = 0;
+      hideOnOutside(svg, tip);
       new ResizeObserver(() => {
         if (series && svg.clientWidth !== w) {
           w = svg.clientWidth;

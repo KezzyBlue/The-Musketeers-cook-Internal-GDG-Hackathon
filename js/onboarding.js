@@ -26,6 +26,7 @@
   let debts = []; // [{key, id?, platform, item, amount, count, paid, next, source}]
   let removed = [];
   let fixed = []; // [{key, name, amount, day}]
+  let incomes = []; // nguồn thu khác ngoài nguồn chính: [{key, name, amount, day}]
   let keySeq = 0;
   const key = () => 'k' + ++keySeq;
 
@@ -73,6 +74,45 @@
     if (!cur.toLowerCase().includes(add.toLowerCase())) $('incomeLabel').value = cur ? cur + ' + ' + add.toLowerCase() : add;
   });
   $('payday').addEventListener('change', renderSummary);
+
+  // Nguồn thu khác (về vào ngày khác trong tháng)
+  function renderIncomes() {
+    $('incomeCols').hidden = !incomes.length;
+    $('incomeList').innerHTML = incomes
+      .map(
+        (x) => `<li data-key="${x.key}">
+          <input class="txt" data-f="name" value="${FG.esc(x.name)}" maxlength="60" aria-label="Tên nguồn thu" placeholder="Ví dụ: Học bổng">
+          <input class="txt num" data-f="amount" inputmode="numeric" value="${x.amount ? num(x.amount) : ''}" placeholder="0" aria-label="Số tiền ${FG.esc(x.name)}">
+          <select class="txt" data-f="day" aria-label="Ngày nhận ${FG.esc(x.name)}">${dayOptions(x.day)}</select>
+          <button class="icon-btn danger" type="button" data-rm aria-label="Bỏ ${FG.esc(x.name || 'nguồn này')}">${FG.icon('x', 16)}</button>
+        </li>`
+      )
+      .join('');
+    $('incomeList').querySelectorAll('[data-f=amount]').forEach((inp) => FG.money.bind(inp));
+  }
+  $('addIncome').innerHTML = FG.icon('plus', 14) + 'Thêm nguồn thu';
+  $('addIncome').addEventListener('click', () => {
+    const x = { key: key(), name: '', amount: 0, day: 1 };
+    incomes.push(x);
+    renderIncomes();
+    $('incomeList').querySelector(`[data-key="${x.key}"] [data-f=name]`).focus();
+  });
+  $('incomeList').addEventListener('input', (e) => {
+    const li = e.target.closest('li[data-key]');
+    if (!li) return;
+    const x = incomes.find((i) => i.key === li.dataset.key);
+    const k = e.target.dataset.f;
+    x[k] = k === 'name' ? e.target.value : k === 'amount' ? FG.money.parse(e.target.value) : Number(e.target.value);
+    renderSummary();
+  });
+  $('incomeList').addEventListener('change', (e) => e.target.dataset.f === 'day' && renderSummary());
+  $('incomeList').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-key]');
+    if (!li || !e.target.closest('[data-rm]')) return;
+    incomes = incomes.filter((x) => x.key !== li.dataset.key);
+    renderIncomes();
+    renderSummary();
+  });
 
   // ---------- Bước 2: chi cố định ----------
   function renderFixed() {
@@ -126,7 +166,7 @@
   FG.money.bind($('buffer'), renderSummary);
 
   // ---------- Bước 3: khoản trả góp ----------
-  const countOpts = (n) => Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${i + 1 === n ? ' selected' : ''}>${i + 1} kỳ</option>`).join('');
+  const countOpts = (n) => Array.from({ length: Math.max(12, n || 0) }, (_, i) => `<option value="${i + 1}"${i + 1 === n ? ' selected' : ''}>${i + 1} kỳ</option>`).join('');
   const paidOpts = (count, paid) => Array.from({ length: count }, (_, i) => `<option value="${i}"${i === paid ? ' selected' : ''}>${i ? i + ' kỳ' : 'Chưa trả'}</option>`).join('');
   const platOpts = (p) => {
     const list = FG.PLATFORMS.includes(p) || !p ? FG.PLATFORMS : [p, ...FG.PLATFORMS];
@@ -205,26 +245,37 @@
       if (err) return ($('debtErr').textContent = err.message);
       reading++;
       const box = $('reading');
+      let img = null;
       try {
-        const img = await FG.image.compress(file);
+        img = await FG.image.compress(file);
         box.hidden = false;
         box.innerHTML = `<img src="${img.url}" alt="Ảnh vừa tải lên"><span><b>AI đang đọc ảnh…</b>Tìm tên ví, món hàng, số tiền mỗi kỳ và ngày đến hạn.</span><i class="spin" aria-hidden="true"></i>`;
-        const res = await FG.ai.extract('debts', img.blob);
-        const keys = [];
-        (res.debts || []).forEach((x) => {
-          const paid = Number(x.paid) || 0;
-          const next = x.nextDue || FG.cashflow.nextDue({ firstDue: x.firstDue || FG.cashflow.firstDueFromDay(x.dueDay || 15, paid), count: x.count, amount: x.amount, paid });
-          const d = { key: key(), platform: x.platform, item: x.item || '', amount: x.amount, count: x.count, paid, next: typeof next === 'string' ? next : next.date, source: 'ai' };
-          debts.push(d);
-          keys.push(d.key);
-        });
-        renderDebts(keys);
+        // POST /api/ocr/extract (mode "bnpl"): mỗi ảnh là một đơn trả góp
+        const x = (await FG.backend.ocrExtract(img.blob, 'bnpl', (file.name || 'image').replace(/\.\w+$/, '') + '.jpg')).data || {};
+        if (x.screenType === 'other') throw new Error('Ảnh không phải giỏ hàng, bảng chọn kỳ hạn hay đơn trả góp. Chụp lại hoặc nhập tay.');
+        const count = Math.min(36, Math.max(1, Number(x.selectedTerm) || 1));
+        const amount = x.amountPerTerm > 0 ? Math.round(x.amountPerTerm) : x.totalPayable > 0 ? Math.round(x.totalPayable / count) : 0;
+        const d = {
+          key: key(),
+          platform: FG.provider(x.provider),
+          item: x.itemName || '',
+          amount,
+          count,
+          paid: 0,
+          next: FG.cashflow.firstDueFromDay(x.dueDayOfMonth >= 1 && x.dueDayOfMonth <= 31 ? x.dueDayOfMonth : 15, 0),
+          source: 'ai',
+          ...(x.totalPayable > 0 ? { total: Math.round(x.totalPayable) } : {}),
+          ...(x.itemPrice > 0 ? { itemPrice: Math.round(x.itemPrice) } : {}),
+        };
+        debts.push(d);
+        renderDebts([d.key]);
         renderSummary();
-        FG.toast(keys.length ? `AI đọc được ${keys.length} khoản. Kiểm tra lại từng ô nhé.` : 'Không thấy khoản trả góp nào trong ảnh này.');
+        FG.toast(`AI đọc được khoản ${d.item || d.platform}${x.dueDayOfMonth ? '' : ' (chưa thấy ngày đến hạn, tạm để ngày 15)'}. Kiểm tra lại từng ô nhé.`);
       } catch (e) {
-        $('debtErr').textContent = e.message;
+        $('debtErr').textContent = e.message || 'Chưa đọc được ảnh. Thử lại hoặc nhập tay.';
       } finally {
         if (--reading === 0) box.hidden = true;
+        if (img) URL.revokeObjectURL(img.url);
       }
     },
     { multiple: true, enabled: () => step === 2 }
@@ -232,27 +283,43 @@
 
   // ---------- Tóm tắt bên phải ----------
   function collect() {
+    const main = { name: $('incomeLabel').value.trim() || 'Thu nhập hàng tháng', amount: FG.money.parse($('income').value), dayOfMonth: Number($('payday').value) };
     return {
-      income: FG.money.parse($('income').value),
+      income: main.amount,
       incomeLabel: $('incomeLabel').value.trim(),
-      payday: Number($('payday').value),
+      payday: main.dayOfMonth,
+      expectedIncomes: [main, ...incomes.map((x) => ({ name: x.name.trim() || 'Nguồn thu khác', amount: x.amount, dayOfMonth: x.day }))].filter((x) => x.amount > 0),
       livingMonthly: FG.money.parse($('living').value),
       buffer: FG.money.parse($('buffer').value),
       fixed: fixed.filter((f) => f.name.trim() && f.amount > 0).map((f) => ({ id: f.id, name: f.name, amount: f.amount, day: f.day })),
       plan: profile && profile.plan,
     };
   }
-  const toDebt = (d) => ({ id: d.id, platform: d.platform, item: d.item, amount: d.amount, count: d.count, paid: d.paid, firstDue: FG.cashflow.dueDate(d.next, -d.paid), source: d.source });
+  // Ngày "kỳ tới" có thể bị xóa trống hoặc gõ dở: chỉ tính lịch trả khi là ngày hợp lệ
+  const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(FG.date.parse(s));
+  const toDebt = (d) => ({
+    id: d.id,
+    platform: d.platform,
+    item: d.item,
+    amount: d.amount,
+    count: d.count,
+    paid: d.paid,
+    firstDue: validDate(d.next) ? FG.cashflow.dueDate(d.next, -d.paid) : null,
+    source: d.source,
+    ...(d.total ? { total: d.total } : {}),
+    ...(d.itemPrice ? { itemPrice: d.itemPrice } : {}),
+  });
 
   function renderSummary() {
     const p = collect();
     const fixedSum = p.fixed.reduce((a, f) => a + f.amount, 0);
-    const active = debts.filter((d) => d.amount > 0 && d.paid < d.count);
+    const active = debts.filter((d) => d.amount > 0 && d.paid < d.count && validDate(d.next));
     const debtSum = active.reduce((a, d) => a + d.amount, 0);
-    const left = p.income - fixedSum - p.livingMonthly - debtSum;
+    const incomeSum = p.expectedIncomes.reduce((a, x) => a + x.amount, 0);
+    const left = incomeSum - fixedSum - p.livingMonthly - debtSum;
     const row = (label, v, sign, cls) => `<div class="${cls || ''}"><dt>${label}</dt><dd class="num">${v ? sign : ''}${num(v)} đ</dd></div>`;
     $('ledger').innerHTML =
-      row('Thu nhập', p.income, '+', 'is-in') +
+      row('Thu nhập' + (p.expectedIncomes.length > 1 ? ` <small>${p.expectedIncomes.length} nguồn</small>` : ''), incomeSum, '+', 'is-in') +
       row('Chi cố định' + (p.fixed.length ? ` <small>${p.fixed.length} khoản</small>` : ''), fixedSum, '−') +
       row('Chi sinh hoạt', p.livingMonthly, '−') +
       row('Trả góp' + (active.length ? ` <small>${active.length} khoản</small>` : ''), debtSum, '−') +
@@ -267,7 +334,7 @@
         : fc.status === 'warning'
           ? `Ngày ${FG.date.short(fc.firstBelow.date)} số dư còn <b class="num">${num(fc.firstBelow.balance)} đ</b>, dưới mức bạn muốn giữ.`
           : `Thấp nhất <b class="num">${num(low.balance)} đ</b> vào ngày ${FG.date.short(low.date)}.`;
-    $('obFc').innerHTML = `<div class="ob-fc-h"><span>30 ngày tới</span>${FG.statusPill(fc.status)}</div><p>${msg}</p><p class="muted">Tính từ số dư khả dụng hôm nay: <span class="num">${num(start)} đ</span>${p.income ? '' : ', chưa cộng thu nhập'}.</p>`;
+    $('obFc').innerHTML = `<div class="ob-fc-h"><span>30 ngày tới</span>${FG.statusPill(fc.status)}</div><p>${msg}</p><p class="muted">Tính từ số dư khả dụng hôm nay: <span class="num">${num(start)} đ</span>${incomeSum ? '' : ', chưa cộng thu nhập'}.</p>`;
   }
 
   // ---------- Lưu ----------
@@ -281,7 +348,7 @@
       return;
     }
     if (!validStep(0)) return;
-    const bad = debts.find((d) => !d.amount || !d.next);
+    const bad = debts.find((d) => !d.amount || !validDate(d.next));
     if (bad) {
       $('debtErr').textContent = 'Có khoản trả góp chưa có số tiền mỗi kỳ hoặc ngày đến hạn.';
       const li = $('debtList').querySelector(`[data-key="${bad.key}"]`);
@@ -297,7 +364,23 @@
       for (const d of debts) {
         const data = toDebt(d);
         if (d.id) await FG.debts.update(d.id, data);
-        else await FG.debts.add(data);
+        else if (FG.config.USE_MOCK) await FG.debts.add(data);
+        // Khoản mới khi có Backend: POST /api/bnpl/confirm "active" (bản sao trên máy do FG.backend ghi)
+        else
+          await FG.backend.confirmBnpl(
+            {
+              provider: FG.providerCode(d.platform),
+              itemName: d.item || null,
+              totalPayable: d.total || d.amount * d.count,
+              ...(d.itemPrice ? { itemPrice: d.itemPrice } : {}),
+              selectedTerm: d.count,
+              remainingTerms: d.count - d.paid,
+              amountPerTerm: d.amount,
+              dueDayOfMonth: FG.date.parse(d.next).getDate(),
+              firstDueDate: data.firstDue,
+            },
+            'active'
+          );
       }
       sessionStorage.removeItem(STEP_KEY);
       sessionStorage.setItem('fg_flash', firstRun ? 'Đã lưu thiết lập. Đây là dự báo 30 ngày tới của bạn.' : 'Đã lưu thiết lập tài chính');
@@ -317,6 +400,11 @@
     $('incomeLabel').value = profile.onboarded ? profile.incomeLabel || '' : '';
     $('payday').innerHTML = dayOptions(profile.onboarded ? profile.payday : 5);
     fixed = (profile.fixed || []).map((f) => ({ key: key(), id: f.id, name: f.name, amount: f.amount, day: f.day }));
+    // nguồn đầu = nguồn chính (income/payday); các nguồn sau hiện ở "Nguồn thu khác"
+    incomes = FG.cashflow
+      .incomesOf(profile)
+      .slice(profile.income > 0 ? 1 : 0)
+      .map((x) => ({ key: key(), name: x.name, amount: x.amount, day: x.dayOfMonth }));
     if (!profile.onboarded && !fixed.length) fixed.push({ key: key(), name: 'Tiền phòng trọ', amount: 0, day: 5 });
     const est = Math.round((FG.cashflow.dailySpend({}, txs) * 30) / 10000) * 10000;
     FG.money.set($('living'), profile.livingMonthly || est);
@@ -324,8 +412,12 @@
     if (est) $('livingHint').innerHTML = `Theo sổ 30 ngày qua, bạn chi khoảng <b class="num">${num(est)} đ</b> cho ăn uống, đi lại, mua sắm.`;
     debts = list
       .filter((d) => d.paid < d.count)
-      .map((d) => ({ key: key(), id: d.id, platform: d.platform, item: d.item, amount: d.amount, count: d.count, paid: d.paid, next: FG.cashflow.nextDue(d).date, source: d.source }));
+      .map((d) => {
+        const nd = d.firstDue ? FG.cashflow.nextDue(d) : null;
+        return { key: key(), id: d.id, platform: d.platform, item: d.item, amount: d.amount, count: d.count, paid: d.paid, next: nd ? nd.date : '', source: d.source, total: d.total, itemPrice: d.itemPrice };
+      });
     renderFixed();
+    renderIncomes();
     renderDebts();
     renderSummary();
     go(Number(sessionStorage.getItem(STEP_KEY)) || 0);

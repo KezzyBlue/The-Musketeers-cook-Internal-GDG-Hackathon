@@ -23,6 +23,7 @@
     let lo = cur;
     let hi = cur;
     txs.forEach((t) => {
+      if (!t.date) return; // bản ghi thiếu ngày: bỏ qua, không làm hỏng khoảng tháng
       const m = t.date.slice(0, 7);
       if (m < lo) lo = m;
       if (m > hi) hi = m;
@@ -41,10 +42,9 @@
     const label = { expense: 'Khoản chi', income: 'Khoản thu' };
     let html = '<option value="all">Mọi danh mục</option>';
     groups.forEach((g) => {
-      // "Khác" và danh mục tự tạo đã xóa không còn trong danh sách chọn, nhưng còn giao dịch thì vẫn cho lọc
-      const old = [...FG.customCategories.filter((c) => c.hidden && c.type === g), FG.cat(g === 'income' ? 'other-income' : 'other-expense')].filter((c) =>
-        txs.some((t) => t.category === c.id)
-      );
+      // Danh mục tự tạo đã xóa không còn trong danh sách chọn, nhưng còn giao dịch thì vẫn cho lọc
+      // ("Khác" đã có sẵn trong FG.CATEGORIES nên không thêm lần nữa)
+      const old = FG.customCategories.filter((c) => c.hidden && c.type === g && txs.some((t) => t.category === c.id));
       html += `<optgroup label="${label[g]}">` + [...FG.CATEGORIES[g], ...old].map((c) => `<option value="${FG.esc(c.id)}">${FG.esc(c.name)}</option>`).join('') + '</optgroup>';
     });
     $('catFilter').innerHTML = html;
@@ -66,7 +66,7 @@
     const q = fold(f.q.trim());
     return txs.filter(
       (t) =>
-        t.date.startsWith(f.period) &&
+        (t.date || '').startsWith(f.period) &&
         (f.type === 'all' || t.type === f.type) &&
         (f.category === 'all' || t.category === f.category) &&
         (!q || fold((t.note || '') + ' ' + FG.cat(t.category).name).includes(q))
@@ -114,7 +114,7 @@
         let head = '';
         if (year && d.slice(0, 7) !== lastMonth) {
           lastMonth = d.slice(0, 7);
-          const mt = FG.calc.totals(list.filter((x) => x.date.startsWith(lastMonth)));
+          const mt = FG.calc.totals(list.filter((x) => (x.date || '').startsWith(lastMonth)));
           head = `<h2 class="book-month"><span>${FG.month.label(lastMonth)}</span><small class="num">${mt.count} giao dịch, ${mt.net < 0 ? '−' : '+'}${num(Math.abs(mt.net))} đ</small></h2>`;
         }
         const net = FG.calc.totals(days[d]).net;
@@ -169,6 +169,7 @@
     const b = bounds();
     const counts = {};
     txs.forEach((t) => {
+      if (!t.date) return;
       const m = t.date.slice(0, 7);
       counts[m] = (counts[m] || 0) + 1;
     });
@@ -268,7 +269,7 @@
   });
 
   $('csvBtn').addEventListener('click', () => {
-    const list = filtered().sort((a, b) => a.date.localeCompare(b.date));
+    const list = filtered().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     if (!list.length) {
       FG.toast('Không có giao dịch nào để xuất trong bộ lọc hiện tại.');
       return;

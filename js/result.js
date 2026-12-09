@@ -22,6 +22,7 @@
   const name = plan.itemName || 'Đơn trả góp';
   let r = null;
   let jarDays = 30;
+  let safeDaily = null; // đ/ngày còn dư an toàn để bỏ vào hũ (null = chưa tải được)
 
   const CAUSE = {
     NONE: 'Không bị thủng ngưỡng an toàn trong 60 ngày tới.',
@@ -159,17 +160,31 @@
         const daily = Math.ceil(jar.remainingAmount / jarDays);
         $('jarDays').textContent = jarDays;
         $('jarDaily').textContent = money(daily);
-        // engine chỉ cho biết isAffordable ở mức gợi ý: mức thấp hơn mức gợi ý vừa sức thì cũng vừa sức
-        const ok = jar.isAffordable && daily <= jar.dailySavingAmount;
+        // Có mức dư an toàn mỗi ngày (safeDaily) thì so trực tiếp; chưa có thì chỉ biết isAffordable ở mức gợi ý
+        const ok = safeDaily != null ? safeDaily > 0 && daily <= Math.ceil(safeDaily) : jar.isAffordable && daily <= jar.dailySavingAmount;
+        const noSurplus = safeDaily != null ? safeDaily <= 0 : !jar.isAffordable;
         $('jarAfford').className = 'jar-afford' + (ok ? '' : ' is-warn');
         $('jarAfford').textContent = ok
           ? 'Mức để dành này nằm trong sức dư của ví.'
-          : jar.isAffordable
-          ? 'Cao hơn mức gợi ý, có thể vượt sức dư của ví.'
-          : 'Thu nhập tháng hiện chưa dư sau chi cố định, sinh hoạt và nợ: muốn để dành phải cắt bớt chi tiêu.';
+          : noSurplus
+          ? 'Thu nhập tháng hiện chưa dư sau chi cố định, sinh hoạt và nợ: muốn để dành phải cắt bớt chi tiêu.'
+          : safeDaily != null
+          ? `Cao hơn mức dư an toàn khoảng ${money(Math.floor(safeDaily))}/ngày. Kéo thêm ngày để giảm.`
+          : 'Cao hơn mức gợi ý, có thể vượt sức dư của ví.';
       };
       $('jarRange').addEventListener('input', upd);
       upd();
+      // safeDaily = công thức savingJarPlan của engine: 50% tiền dư tháng (thu − chi cố định − sinh hoạt − nợ đang trả) / 30
+      FG.backend
+        .dashboard()
+        .then(({ profile: p }) => {
+          const sum = (a, k) => (a || []).reduce((s, x) => s + (x[k] || 0), 0);
+          const debts = (p.existingDebts || []).filter((d) => (d.status || 'active') === 'active' && (d.remainingTerms != null ? d.remainingTerms : d.selectedTerm) > 0);
+          const surplus = sum(p.expectedIncomes, 'amount') - sum(p.fixedExpenses, 'amount') - (p.estimatedDailySpend || 0) * 30 - sum(debts, 'amountPerTerm');
+          safeDaily = Math.max(0, (surplus * 0.5) / 30);
+          upd();
+        })
+        .catch(() => {});
     }
   }
 
@@ -219,6 +234,8 @@
       if (decision === 'pending_48h' && chk.cooldownId) {
         // Món vừa hết 48 giờ: chạy lại đồng hồ cho chính món đó, không tạo bản sao
         await FG.cooldowns.restart(chk.cooldownId);
+        // Báo Backend; gọi thẳng route vì FG.backend.confirmBnpl sẽ ghi thêm một bản sao món chờ trên máy
+        if (!FG.config.USE_MOCK) await FG.api.request('POST', '/api/bnpl/confirm', { userId: FG.backend.userId(), plan, decision: 'pending_48h' });
       } else {
         const opts =
           decision === 'saving_jar'

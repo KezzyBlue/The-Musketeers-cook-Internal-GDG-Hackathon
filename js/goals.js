@@ -117,7 +117,14 @@
         ok: 'Ghi khoản chi',
       });
       if (!yes) return;
-      await FG.tx.add({ type: 'expense', category: 'shopping', account: 'ewallet', amount: g.saved, date: FG.date.today(), note: g.name + ' (mua thẳng từ hũ)' });
+      try {
+        await FG.backend.saveExpense(
+          { isDeduction: true, amount: g.saved, category: 'Mua sắm', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId: null },
+          { note: g.name + ' (mua thẳng từ hũ)', account: 'ewallet', category: 'shopping' }
+        );
+      } catch (err) {
+        return FG.toast(err.message);
+      }
       await FG.goals.update(g.id, { status: 'done', saved: 0, doneAt: new Date().toISOString() });
       await reload();
       FG.toast('Đã ghi khoản chi và đóng hũ ' + g.name);
@@ -223,8 +230,17 @@
     if (!li) return;
     const c = cools.find((x) => x.id === li.dataset.id);
     if (e.target.closest('[data-again]')) {
+      // Trang Kết quả đọc chk.plan (BnplPlanInput của Backend)
       FG.check.set({
-        item: { name: c.item, platform: c.platform, total: c.total, count: c.count, amount: c.amount, dueDay: c.dueDay, firstDue: FG.cashflow.firstDueFor(c.dueDay || 15) },
+        plan: {
+          provider: FG.providerCode(c.platform),
+          itemName: c.item,
+          totalPayable: c.total,
+          ...(c.itemPrice ? { itemPrice: c.itemPrice } : {}),
+          selectedTerm: c.count,
+          amountPerTerm: c.amount,
+          dueDayOfMonth: c.dueDay || 15,
+        },
         source: 'cooldown',
         cooldownId: c.id,
       });

@@ -24,6 +24,7 @@
   let debts = [];
   let goals = [];
   let fc = null;
+  let remote = null; // USE_MOCK = false: số liệu từ GET /api/dashboard (FG.risk.remote)
   let month = FG.month.current();
   const chart = FG.charts.mount($('chart'), $('tip'));
   const fcChart = FG.charts.forecast($('fcChart'), $('fcTip'));
@@ -62,7 +63,7 @@
   function renderBalance() {
     const b = FG.calc.balances(user, txs);
     const reserved = FG.calc.reserved(goals);
-    const avail = b.total - reserved;
+    const avail = remote ? remote.start : b.total - reserved;
     countTo($('balTotal'), shownBal, avail, shownBal ? 600 : 1100);
     shownBal = avail;
     $('balance').classList.toggle('is-negative', avail < 0);
@@ -143,18 +144,30 @@
   $('dueList').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-pay]');
     if (!b) return;
+    const debt = debts.find((d) => d.id === b.dataset.pay);
+    const due = debt && FG.cashflow.nextDue(debt);
+    if (!due) return FG.toast('Khoản này đã trả hết.');
     b.disabled = true;
     try {
-      const { debt, transaction } = await FG.debts.pay(b.dataset.pay, 'ewallet');
-      await reload(transaction.id);
-      FG.toast(`Đã ghi trả ${debt.platform} ${num(transaction.amount)} đ từ ví điện tử`, {
-        label: 'Hoàn tác',
-        fn: async () => {
-          await FG.debts.unpay(debt.id, transaction.id);
-          await reload();
-          FG.toast('Đã bỏ lần trả vừa ghi');
-        },
-      });
+      // Trả một kỳ = khoản chi "Trả nợ / Trả góp" gắn linkedBnplCartId: Backend ghi bnplCartLog và trừ remainingTerms
+      const res = await FG.backend.saveExpense(
+        { isDeduction: true, amount: due.amount, category: 'Trả nợ / Trả góp', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId: null },
+        { linkedBnplCartId: debt.remoteId != null ? debt.remoteId : debt.id, note: `${debt.platform}, ${debt.item} (kỳ ${due.index}/${due.total})`, account: 'ewallet', category: 'installment' }
+      );
+      const txId = res.expense && res.expense.id;
+      await reload(txId);
+      // Hoàn tác chỉ làm được trên máy (Backend chưa có API xóa giao dịch)
+      FG.toast(
+        `Đã ghi trả ${debt.platform} ${num(due.amount)} đ từ ví điện tử`,
+        FG.config.USE_MOCK && {
+          label: 'Hoàn tác',
+          fn: async () => {
+            await FG.debts.unpay(debt.id, txId);
+            await reload();
+            FG.toast('Đã bỏ lần trả vừa ghi');
+          },
+        }
+      );
     } catch (err) {
       FG.toast(err.message);
       b.disabled = false;
@@ -468,7 +481,13 @@
     };
     $('sheetSave').disabled = true;
     try {
-      const t = await FG.tx.add(data);
+      // Ghi qua đúng API Backend như trang Ghi thu chi: POST /api/transactions/expense | income
+      const extra = { note: data.note, account: data.account, category: data.category };
+      const res =
+        type === 'income'
+          ? await FG.backend.saveIncome({ isIncome: true, amount: v, sender: null, incomeCategory: FG.schemaCategory(data.category), transactionDate: data.date, transactionTime: null, transactionId: null }, extra)
+          : await FG.backend.saveExpense({ isDeduction: true, amount: v, category: FG.schemaCategory(data.category), paymentMethod: FG.accountPayment(data.account), transactionDate: data.date, transactionTime: null, transactionId: null }, extra);
+      const t = res.expense || res.income || {};
       const l = last();
       localStorage.setItem(
         LAST_KEY,
@@ -477,14 +496,17 @@
       closeSheet();
       month = FG.month.current();
       await reload(t.id);
-      FG.toast(`Đã lưu ${type === 'expense' ? 'khoản chi' : 'khoản thu'} ${num(v)} đ`, {
-        label: 'Hoàn tác',
-        fn: async () => {
-          await FG.tx.remove(t.id);
-          await reload();
-          FG.toast('Đã bỏ giao dịch vừa ghi');
-        },
-      });
+      FG.toast(
+        `Đã lưu ${type === 'expense' ? 'khoản chi' : 'khoản thu'} ${num(v)} đ`,
+        FG.config.USE_MOCK && {
+          label: 'Hoàn tác',
+          fn: async () => {
+            await FG.tx.remove(t.id);
+            await reload();
+            FG.toast('Đã bỏ giao dịch vừa ghi');
+          },
+        }
+      );
     } catch (err) {
       $('amtErr').textContent = err.message;
       $('sheetSave').disabled = false;
@@ -495,8 +517,17 @@
   async function reload(newId) {
     await FG.categories.ready;
     [txs, profile, debts, goals] = await Promise.all([FG.tx.list(), FG.profile.get(), FG.debts.list(), FG.goals.list()]);
-    // Dự báo lấy từ Cashflow Engine (GET /forecast), không tự tính ở trang
-    fc = profile.onboarded ? await FG.risk.forecast(30) : null;
+    // USE_MOCK = false: số dư, nợ đang trả, dự báo lấy từ GET /api/dashboard; lỗi thì dùng dữ liệu trên máy
+    remote = null;
+    if (!FG.config.USE_MOCK) {
+      try {
+        remote = await FG.risk.remote(30);
+        debts = remote.debts;
+      } catch (err) {
+        FG.toast('Chưa tải được số liệu từ Backend (' + err.message + '). Đang hiện dữ liệu trên máy.');
+      }
+    }
+    fc = remote ? remote.fc : profile.onboarded ? await FG.risk.forecast(30) : null;
     renderBalance();
     renderPlan();
     renderDues();

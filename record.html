@@ -69,6 +69,7 @@
             <legend class="lbl">Danh mục</legend>
             <div class="tiles" id="catGrid"></div>
           </fieldset>
+          <label class="field" id="debtWrap" hidden><span class="lbl">Trả cho khoản nợ nào?</span><select class="txt" id="debtSel"></select></label>
           <fieldset class="field">
             <legend class="lbl" id="accLegend">Trả từ</legend>
             <div class="accs" id="accRow"></div>
@@ -136,6 +137,7 @@
         <button class="icon-btn" type="button" id="rcClose" aria-label="Đóng"></button>
       </div>
       <p class="rv-banner" id="rcBanner" role="alert" hidden></p>
+      <label class="rc-override" id="rcOverrideWrap" hidden><input type="checkbox" id="rcOverride"><span id="rcOverrideTxt">Tôi xác nhận đây là khoản chi thật</span></label>
       <figure class="rc-shot" id="rcShot"></figure>
       <div class="rc-grid">
         <label class="rc-amount wide" data-f="amount"><span class="lbl">Số tiền</span><input class="txt num" id="rcAmount" inputmode="numeric" autocomplete="off" placeholder="0"></label>

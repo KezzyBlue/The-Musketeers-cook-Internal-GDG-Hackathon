@@ -83,11 +83,13 @@
     const rules = {
       name: (v) => (v.trim().length >= 2 ? '' : 'Nhập họ và tên để FinGuard biết cách gọi bạn'),
       email: (v) => (!v.trim() ? 'Nhập email bạn dùng để đăng nhập' : validEmail(v) ? '' : 'Email chưa đúng dạng, ví dụ ban@email.com'),
+      // phone_number: không bắt buộc; có nhập thì phải là số di động Việt Nam (0xxxxxxxxx hoặc +84xxxxxxxxx)
+      phone: (v) => (!v.trim() || /^(\+?84|0)\d{9}$/.test(v.replace(/[\s.-]/g, '')) ? '' : 'Số điện thoại chưa đúng, ví dụ 0912 345 678'),
       password: (v) =>
         !v ? 'Nhập mật khẩu' : register && v.length < 6 ? `Mật khẩu cần ít nhất 6 ký tự, bạn mới nhập ${v.length}` : '',
     };
     let first = null;
-    ['name', 'email', 'password'].forEach((k) => {
+    ['name', 'email', 'phone', 'password'].forEach((k) => {
       const inp = form.elements[k];
       if (!inp) return;
       if (!fieldErr(inp, rules[k](inp.value)) && !first) first = inp;
@@ -147,7 +149,7 @@
     };
     busy(f.querySelector('[type=submit]'), 'Đang tạo tài khoản…', async () => {
       try {
-        await FG.auth.register({ name: f.elements.name.value.trim(), email: f.elements.email.value.trim(), password: f.elements.password.value, opening });
+        await FG.auth.register({ name: f.elements.name.value.trim(), email: f.elements.email.value.trim(), phone: f.elements.phone.value, password: f.elements.password.value, opening });
         location.replace('onboarding.html');
       } catch (err) {
         formErr(f, err.message);

@@ -47,9 +47,9 @@
         <!-- Bước 1 -->
         <section class="ob-step" data-step="0" aria-labelledby="s0t">
           <h2 id="s0t">Mỗi tháng bạn nhận được bao nhiêu?</h2>
-          <p class="ob-help">Gộp mọi nguồn đều đặn: tiền bố mẹ gửi, lương part-time, học bổng chia theo tháng. Ước chừng cũng được, chưa có thu nhập đều đặn thì để trống.</p>
+          <p class="ob-help">Tiền bố mẹ gửi, lương part-time, học bổng chia theo tháng. Các nguồn về cùng ngày thì gộp lại; nguồn về ngày khác thì thêm ở "Nguồn thu khác" để dự báo đúng ngày tiền vào. Ước chừng cũng được, chưa có thu nhập đều đặn thì để trống.</p>
           <label class="big-money">
-            <span class="lbl">Tổng thu nhập mỗi tháng (không bắt buộc)</span>
+            <span class="lbl">Thu nhập chính mỗi tháng (không bắt buộc)</span>
             <span class="bm-row"><input id="income" class="num" inputmode="numeric" autocomplete="off" placeholder="0" aria-describedby="incomeErr"><span class="cur">đ</span></span>
           </label>
           <p class="err" id="incomeErr" aria-live="polite"></p>
@@ -61,6 +61,12 @@
           <div class="field">
             <label class="lbl" for="payday">Ngày nhận tiền trong tháng</label>
             <select class="txt short" id="payday"></select>
+          </div>
+          <div class="field">
+            <span class="lbl">Nguồn thu khác <small>(về vào ngày khác trong tháng)</small></span>
+            <div class="fixed-cols" id="incomeCols" aria-hidden="true" hidden><span>Nguồn thu</span><span>Số tiền</span><span>Ngày</span></div>
+            <ul class="fixed-list" id="incomeList"></ul>
+            <div class="chips chips-add"><button type="button" class="chip-btn" id="addIncome"></button></div>
           </div>
         </section>
 

@@ -9,12 +9,15 @@
   let thumb = null; // ảnh nhỏ (data URL) để hiện lại ở trang Kết quả
   let source = 'ai';
   let busy = false;
+  let readUrl = null; // ảnh đang hiện ở bước "AI đang đọc"
 
   const TERMS = [1, 2, 3, 6, 12];
   const REQUIRED = { totalPayable: 'Tổng phải trả', selectedTerm: 'Số kỳ', amountPerTerm: 'Tiền mỗi kỳ', dueDayOfMonth: 'Hạn trả hàng tháng' };
   const SCREEN = { cart: 'Giỏ hàng', checkout: 'Trang thanh toán', term_selection: 'Bảng chọn kỳ hạn', order_confirmation: 'Đơn đã chốt' };
   let screenType = 'cart';
   let zeroInterest = null;
+  let amountTouched = false; // người dùng đã tự gõ ô "Tiền mỗi kỳ"
+  let autoAmount = null; // số FinGuard tự chia lần gần nhất
 
   $('dropIc').innerHTML = FG.icon('cart', 30);
   $('sampleBtn').innerHTML = FG.icon('image', 17) + 'Giỏ hàng mẫu';
@@ -51,6 +54,9 @@
       const img = await FG.image.compress(file);
       const small = await FG.image.compress(file, 420, 0.72);
       thumb = await toDataURL(small.blob);
+      URL.revokeObjectURL(small.url);
+      if (readUrl) URL.revokeObjectURL(readUrl);
+      readUrl = img.url;
       $('readImg').innerHTML = `<img src="${img.url}" alt="Ảnh giỏ hàng vừa tải lên"><i aria-hidden="true"></i>`;
       show('read');
       const steps = $('readSteps').children;
@@ -103,6 +109,9 @@
     FG.money.set($('fTotal'), d.totalPayable || 0);
     FG.money.set($('fPrice'), d.itemPrice || 0);
     FG.money.set($('fAmount'), d.amountPerTerm || 0);
+    amountTouched = false;
+    autoAmount = null;
+    $('fRemain').value = d.remainingTerms || d.selectedTerm || '';
     $('fDay').value = d.dueDayOfMonth >= 1 && d.dueDayOfMonth <= 31 ? String(d.dueDayOfMonth) : '';
     $('rvShot').hidden = !thumb;
     $('rvShot').innerHTML = thumb ? `<img src="${thumb}" alt="Ảnh giỏ hàng đã tải lên">` : '';
@@ -126,6 +135,9 @@
     };
     const price = FG.money.parse($('fPrice').value);
     if (price > 0) p.itemPrice = price;
+    // Đơn đã chốt có thể đã trả vài kỳ: gửi số kỳ còn lại (1..selectedTerm)
+    if (screenType === 'order_confirmation' && p.selectedTerm >= 1)
+      p.remainingTerms = Math.min(p.selectedTerm, Math.max(1, Math.round(Number($('fRemain').value)) || p.selectedTerm));
     return p;
   };
 
@@ -157,7 +169,10 @@
     $('rvTags').innerHTML =
       (SCREEN[screenType] ? `<span class="tag">${SCREEN[screenType]}</span>` : '') +
       (zeroInterest === true ? `<span class="tag is-good">${FG.icon('check', 13)}0% lãi suất</span>` : zeroInterest === false ? '<span class="tag is-warn">Có lãi / phí chuyển đổi</span>' : '');
-    $('fName').disabled = $('fTotal').disabled = st.invalid;
+    // Ảnh không hợp lệ: khóa mọi ô, chỉ còn chọn ảnh khác
+    $('review').querySelectorAll('.rv-fields input, .rv-fields select').forEach((i) => (i.disabled = st.invalid));
+    $('fRemainWrap').hidden = !st.order;
+    $('fRemain').max = p.selectedTerm || 1;
     $('goBtn').disabled = !st.canAnalyze;
     $('saveDebtBtn').hidden = !st.order;
     $('saveDebtBtn').disabled = !st.canAnalyze;
@@ -168,19 +183,25 @@
       const first = FG.cashflow.firstDueAfter(p.dueDayOfMonth);
       const last = FG.cashflow.dueDate(first, p.selectedTerm - 1);
       const fee = p.itemPrice ? p.totalPayable - p.itemPrice : 0;
+      const off = Math.abs(p.selectedTerm * p.amountPerTerm - p.totalPayable) / p.totalPayable;
       $('rvSum').innerHTML = `${p.selectedTerm} kỳ × <b class="num">${num(p.amountPerTerm)} đ</b>, từ <b>${FG.date.short(first)}</b> đến <b>${FG.date.short(last)}</b>. Tổng phải trả <b class="num">${num(p.totalPayable)} đ</b>${
         fee > 1000 ? `, đắt hơn mua thẳng <b class="num is-negative">${num(fee)} đ</b> (lãi, phí)` : ''
-      }.`;
+      }.${off > 0.05 ? `<span class="rv-warn">${FG.icon('alert', 14)}${p.selectedTerm} × ${num(p.amountPerTerm)} đ = ${num(p.selectedTerm * p.amountPerTerm)} đ, lệch ${Math.round(off * 100)}% so với tổng phải trả. Kiểm tra lại tiền mỗi kỳ.</span>` : ''}`;
     }
   }
-  // Tổng tiền hoặc số kỳ đổi, ô "tiền mỗi kỳ" còn trống thì gợi ý tổng / số kỳ (không ghi đè số AI đã đọc)
+  // Tổng tiền hoặc số kỳ đổi: ô "tiền mỗi kỳ" trống, hoặc vẫn là số FinGuard tự chia (người dùng chưa gõ tay)
+  // thì chia lại tổng / số kỳ. Không ghi đè số AI đã đọc hay số người dùng tự gõ.
   const suggestAmount = () => {
     const p = plan();
-    if (!FG.money.parse($('fAmount').value) && p.totalPayable && p.selectedTerm) FG.money.set($('fAmount'), Math.round(p.totalPayable / p.selectedTerm));
+    const cur = FG.money.parse($('fAmount').value);
+    if (!p.totalPayable || !p.selectedTerm || (cur && (amountTouched || cur !== autoAmount))) return;
+    autoAmount = Math.round(p.totalPayable / p.selectedTerm);
+    FG.money.set($('fAmount'), autoAmount);
   };
   FG.money.bind($('fTotal'), () => (suggestAmount(), paint()));
   FG.money.bind($('fPrice'), paint);
-  FG.money.bind($('fAmount'), paint);
+  FG.money.bind($('fAmount'), (v) => ((amountTouched = v > 0), paint()));
+  $('fRemain').addEventListener('input', paint);
   $('fTerm').addEventListener('change', () => (suggestAmount(), paint()));
   ['fDay', 'fPlat', 'fName'].forEach((id) => $(id).addEventListener(id === 'fName' ? 'input' : 'change', paint));
 
@@ -216,13 +237,24 @@
 
   // ---------- Bối cảnh bên phải ----------
   async function renderContext() {
-    const [txs, goals, debts, cools, fc] = await Promise.all([FG.tx.list(), FG.goals.list(), FG.debts.list(), FG.cooldowns.list(), FG.risk.forecast(30)]);
+    let [txs, goals, debts, cools, fc] = await Promise.all([FG.tx.list(), FG.goals.list(), FG.debts.list(), FG.cooldowns.list(), FG.risk.forecast(30)]);
     const reserved = FG.calc.reserved(goals);
-    const start = FG.calc.available(user, txs, goals);
+    let start = FG.calc.available(user, txs, goals);
+    // USE_MOCK = false: số dư, nợ, dự báo, điểm sức khỏe cùng một nguồn GET /api/dashboard để khớp nhau
+    let remote = null;
+    let note = '';
+    if (!FG.config.USE_MOCK) {
+      try {
+        remote = await FG.risk.remote(30);
+        ({ start, fc, debts } = remote);
+      } catch (e) {
+        note = `<p class="muted">Chưa tải được số liệu từ Backend (${FG.esc(e.message)}). Đang hiện dữ liệu trên máy.</p>`;
+      }
+    }
     const active = debts.filter((d) => FG.cashflow.nextDue(d));
     const perMonth = active.reduce((a, d) => a + d.amount, 0);
     const waiting = cools.filter((c) => c.status === 'waiting').length;
-    $('ctx').innerHTML = `
+    $('ctx').innerHTML = `${note}
       <div class="ctx-bal"><span>Số dư khả dụng</span><b class="num${start < 0 ? ' is-negative' : ''}">${start < 0 ? '−' : ''}${num(Math.abs(start))} đ</b>${reserved ? `<small>Đã trừ ${num(reserved)} đ để trong hũ</small>` : ''}</div>
       <div class="ctx-fc"><span>30 ngày tới, chưa tính món mới</span>${FG.statusPill(fc.status)}<p>Thấp nhất <b class="num">${fc.min.balance < 0 ? '−' : ''}${num(Math.abs(fc.min.balance))} đ</b> vào ngày ${FG.date.short(fc.min.date)}.</p></div>
       <h3>Đang trả góp ${active.length ? `<span class="num">${num(perMonth)} đ/tháng</span>` : ''}</h3>
@@ -241,7 +273,7 @@
       <a class="link" href="onboarding.html">Sửa thu nhập, chi cố định</a>`;
     // Điểm sức khỏe ví hiện tại (GET /api/dashboard)
     try {
-      const { health } = await FG.backend.dashboard();
+      const { health } = remote || (await FG.backend.dashboard());
       $('ctxHealth').innerHTML = FG.healthBadge(health);
     } catch (e) {
       $('ctxHealth').remove();

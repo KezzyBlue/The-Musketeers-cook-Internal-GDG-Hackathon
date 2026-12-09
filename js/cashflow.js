@@ -55,6 +55,14 @@ window.FG = window.FG || {};
     return dueDate(next, -(paid || 0));
   }
 
+  // Các nguồn thu hàng tháng [{name, amount, dayOfMonth}] (= expectedIncomes của Backend).
+  // Hồ sơ cũ chỉ có một nguồn income / payday / incomeLabel.
+  function incomesOf(profile) {
+    const p = profile || {};
+    if (Array.isArray(p.expectedIncomes)) return p.expectedIncomes;
+    return p.income > 0 ? [{ name: p.incomeLabel || 'Thu nhập hàng tháng', amount: p.income, dayOfMonth: p.payday || 1 }] : [];
+  }
+
   // Chi sinh hoạt ước tính mỗi ngày: lấy theo khai báo, nếu chưa có thì lấy trung bình 30 ngày qua
   function dailySpend(profile, txs) {
     if (profile && profile.livingMonthly) return Math.round(profile.livingMonthly / 30);
@@ -114,7 +122,7 @@ window.FG = window.FG || {};
     // thu nhập + chi cố định theo tháng (từ ngày mai)
     const t = FG.date.parse(today);
     for (let m = 0; m <= Math.ceil(days / 28) + 1; m++) {
-      if (profile.income && profile.payday) push(iso(t.getFullYear(), t.getMonth() + m, profile.payday), { label: profile.incomeLabel || 'Thu nhập hàng tháng', amount: profile.income, kind: 'income' });
+      incomesOf(profile).forEach((x) => push(iso(t.getFullYear(), t.getMonth() + m, x.dayOfMonth), { label: x.name, amount: x.amount, kind: 'income' }));
       (profile.fixed || []).forEach((f) => push(iso(t.getFullYear(), t.getMonth() + m, f.day), { label: f.name, amount: -f.amount, kind: 'fixed' }));
     }
 
@@ -148,7 +156,7 @@ window.FG = window.FG || {};
     return evs.sort((a, b) => a.amount - b.amount);
   }
 
-  FG.cashflow = { dues, nextDue, dueDate, firstDueFor, firstDueAfter, firstDueFromDay, dailySpend, upcoming, forecast, causes };
+  FG.cashflow = { incomesOf, dues, nextDue, dueDate, firstDueFor, firstDueAfter, firstDueFromDay, dailySpend, upcoming, forecast, causes };
   FG.STATUS = {
     safe: { label: 'An toàn', cls: 'is-safe' },
     warning: { label: 'Cần chú ý', cls: 'is-warn' },

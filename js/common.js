@@ -456,10 +456,11 @@ window.FG = window.FG || {};
   };
 
   const initials = (name) => {
-    const parts = name.trim().split(/\s+/);
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
     return ((parts.length > 1 ? parts[parts.length - 2][0] : '') + parts[parts.length - 1][0]).toUpperCase();
   };
-  FG.firstName = (name) => name.trim().split(/\s+/).pop();
+  FG.firstName = (name) => String(name || '').trim().split(/\s+/).pop() || 'bạn';
 
   // active: dashboard | record | transactions | goals | guard | onboarding
   // opts.quickAdd: trang có ngăn nhập nhanh riêng (tự xử lý phím N)

@@ -1,7 +1,7 @@
 // Service worker của FinGuard: cho cài lên màn hình chính và mở được khi mất mạng.
 // Có mạng thì luôn lấy bản mới nhất (mạng trước, bộ nhớ đệm sau), nên cập nhật code không bị kẹt bản cũ.
 // Đổi VERSION khi thêm hoặc bớt tệp trong SHELL.
-const VERSION = 'fg-v3';
+const VERSION = 'fg-v4';
 const SHELL = [
   './',
   'index.html', 'auth.html', 'onboarding.html', 'record.html', 'transactions.html', 'goals.html', 'guard.html', 'result.html',

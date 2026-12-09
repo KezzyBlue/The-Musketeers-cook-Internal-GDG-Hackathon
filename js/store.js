@@ -45,7 +45,7 @@ window.FG = window.FG || {};
     return 'plain:' + text;
   }
 
-  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, opening: u.opening || {}, onboarded: u.onboarded !== false, guest: !!u.guest });
+  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone_number: u.phone_number || null, opening: u.opening || {}, onboarded: u.onboarded !== false, guest: !!u.guest });
   const setSessionUser = (patch) => {
     const s = read(K.session, null);
     if (!s) return;
@@ -63,7 +63,7 @@ window.FG = window.FG || {};
       return s && s.user ? s.user : null;
     },
 
-    async register({ name, email, password, opening }) {
+    async register({ name, email, phone, password, opening }) {
       email = email.trim().toLowerCase();
       const users = read(K.users, []);
       if (users.some((u) => u.email === email)) {
@@ -73,6 +73,7 @@ window.FG = window.FG || {};
         id: newId(),
         name: name.trim(),
         email,
+        phone_number: String(phone || '').replace(/[\s.-]/g, '') || null,
         passHash: await hash(password),
         opening: opening || {},
         onboarded: false,
@@ -140,7 +141,7 @@ window.FG = window.FG || {};
   };
 
   // ---------- Giao dịch ----------
-  const sortTx = (a, b) => (a.date === b.date ? (b.createdAt || '').localeCompare(a.createdAt || '') : b.date.localeCompare(a.date));
+  const sortTx = (a, b) => (a.date === b.date ? (b.createdAt || '').localeCompare(a.createdAt || '') : (b.date || '').localeCompare(a.date || ''));
   const clean = (t) => ({
     type: t.type === 'income' ? 'income' : 'expense',
     amount: Math.round(Number(t.amount) || 0),
@@ -197,6 +198,11 @@ window.FG = window.FG || {};
     income: Math.round(Number(p.income) || 0),
     incomeLabel: (p.incomeLabel || '').trim().slice(0, 60) || 'Thu nhập hàng tháng',
     payday: Math.min(31, Math.max(1, Number(p.payday) || 1)),
+    // Mọi nguồn thu (nguồn chính = income/payday ở trên, giữ để tương thích hồ sơ cũ)
+    expectedIncomes: FG.cashflow
+      .incomesOf(p)
+      .filter((x) => Number(x.amount) > 0)
+      .map((x) => ({ name: String(x.name || '').trim().slice(0, 60) || 'Thu nhập hàng tháng', amount: Math.round(Number(x.amount)), dayOfMonth: Math.min(31, Math.max(1, Number(x.dayOfMonth) || 1)) })),
     livingMonthly: Math.round(Number(p.livingMonthly) || 0),
     buffer: Math.round(Number(p.buffer) || 0),
     fixed: (p.fixed || [])
@@ -375,6 +381,7 @@ window.FG = window.FG || {};
         ...(g.bnplCartId != null ? { bnplCartId: g.bnplCartId } : {}),
       };
       if (!data.perDay) data.perDay = Math.ceil((data.target - data.saved) / data.days / 1000) * 1000;
+      if (data.target > 0 && data.saved >= data.target) data.status = 'ready'; // đủ tiền ngay khi tạo (vd. canBuyNow)
       const all = read(K.goals(uid()), []);
       const goal = { id: newId(), ...data, createdAt: new Date().toISOString() };
       all.push(goal);
@@ -463,23 +470,6 @@ window.FG = window.FG || {};
     clear: () => localStorage.removeItem(K.check(uid())),
   };
 
-  // ---------- Đọc ảnh bằng AI: danh sách khoản đang trả (trang Thiết lập, chưa có API Backend) ----------
-  // Kết quả mẫu viết sẵn ở đây (không tải tệp mock/ nữa)
-  const SAMPLE_DEBTS = {
-    confidence: 0.9,
-    debts: [
-      { platform: 'SPayLater', item: 'Tai nghe Bluetooth', amount: 350000, count: 3, paid: 1, dueDay: 10 },
-      { platform: 'MoMo Trả sau', item: 'Áo khoác gió', amount: 200000, count: 3, paid: 0, dueDay: 15 },
-    ],
-  };
-  FG.ai = {
-    async extract(kind) {
-      await wait(1500);
-      if (kind !== 'debts') throw new Error('Chưa đọc được ảnh. Thử lại hoặc nhập tay.');
-      return JSON.parse(JSON.stringify(SAMPLE_DEBTS));
-    },
-  };
-
   // ---------- Dự báo số dư N ngày tới với dữ liệu đã lưu (Tổng quan, Kiểm tra, Thiết lập) ----------
   async function engineInput() {
     const [txs, goals, profile, debts] = await Promise.all([FG.tx.list(), FG.goals.list(), FG.profile.get(), FG.debts.list()]);
@@ -489,6 +479,39 @@ window.FG = window.FG || {};
     async forecast(days) {
       const d = await engineInput();
       return Object.assign({ start: d.start }, FG.cashflow.forecast({ start: d.start, profile: d.profile, debts: d.debts, days: days || 30, txs: d.txs }));
+    },
+    // USE_MOCK = false: số dư, nợ đang trả, dự báo và điểm sức khỏe lấy từ GET /api/dashboard,
+    // đổi sang đúng dạng FG.risk.forecast / FG.debts để các trang vẽ như cũ
+    async remote(days) {
+      days = days || 30;
+      const d = await FG.backend.dashboard();
+      const p = d.profile || {};
+      const buffer = p.minLivingBudget || 0;
+      const KIND = { INCOME: 'income', FIXED_EXPENSE: 'fixed', DAILY_LIVING: 'living', EXISTING_DEBT: 'debt', NEW_DEBT: 'new' };
+      const label = (e) => (e.type === 'EXISTING_DEBT' ? String(e.label).replace(/^[A-Z_]+/, (c) => FG.provider(c)).replace(' (', ', ').replace(/\)$/, '') : e.label);
+      const series = ((d.cashflow && d.cashflow.timeline) || []).slice(0, days + 1).map((t) => {
+        const events = (t.events || []).map((e) => ({ label: label(e), amount: e.amount, kind: KIND[e.type] || 'debt' }));
+        const sum = (sign) => events.reduce((a, e) => a + (Math.sign(e.amount) === sign ? Math.abs(e.amount) : 0), 0);
+        return { date: t.date, balance: t.balance, income: sum(1), expense: sum(-1), events };
+      });
+      if (!series.length) throw new Error('Backend chưa trả về dự báo dòng tiền.');
+      const firstNegative = series.find((s) => s.balance < 0) || null;
+      const firstBelow = series.find((s) => s.balance < buffer) || null;
+      const fc = {
+        start: p.currentBalance,
+        series,
+        min: series.reduce((a, s) => (s.balance < a.balance ? s : a), series[0]),
+        firstNegative,
+        firstBelow,
+        buffer,
+        daily: p.estimatedDailySpend || 0,
+        status: firstNegative ? 'danger' : firstBelow ? 'warning' : 'safe',
+      };
+      const debts = (d.activeDebts || []).map((r) => {
+        const paid = Math.max(0, r.selectedTerm - r.remainingTerms);
+        return { id: 'r-' + r.id, remoteId: r.id, platform: FG.provider(r.provider), item: r.itemName || '', amount: r.amountPerTerm, count: r.selectedTerm, paid, dueDay: r.dueDayOfMonth, firstDue: FG.cashflow.firstDueFromDay(r.dueDayOfMonth, paid) };
+      });
+      return { start: p.currentBalance, fc, debts, health: d.health };
     },
   };
 
@@ -595,7 +618,7 @@ window.FG = window.FG || {};
         minLivingBudget: profile.buffer || 0,
         // Backend chưa có cột này (buildUserProfile chưa truyền): bản giả lập tính từ "chi sinh hoạt/tháng" ở trang Thiết lập
         estimatedDailySpend: Math.round((profile.livingMonthly || 0) / 30),
-        expectedIncomes: profile.income > 0 ? [{ name: profile.incomeLabel || 'Thu nhập hàng tháng', amount: profile.income, dayOfMonth: profile.payday || 1 }] : [],
+        expectedIncomes: FG.cashflow.incomesOf(profile).map((x) => ({ name: x.name, amount: x.amount, dayOfMonth: x.dayOfMonth })),
         fixedExpenses: (profile.fixed || []).map((f) => ({ name: f.name, amount: f.amount, dayOfMonth: f.day })),
         existingDebts: rows.map(planOf),
       },
@@ -643,7 +666,8 @@ window.FG = window.FG || {};
       const o = savingJarOptions || {};
       const target = o.targetAmount != null ? o.targetAmount : plan.itemPrice != null ? plan.itemPrice : plan.totalPayable;
       const perDay = o.dailySavingAmount != null ? o.dailySavingAmount : 0;
-      const saved = Math.min(o.initialCapital || 0, target);
+      // Backend có trả số đã có trong hũ thì theo Backend, để tiền không bị để riêng hai lần
+      const saved = Math.min(res && res.goal && res.goal.savedAmount != null ? res.goal.savedAmount : o.initialCapital || 0, target);
       goal = await FG.goals.add({
         name,
         target,
@@ -662,7 +686,7 @@ window.FG = window.FG || {};
   async function writeExpense(e, extra) {
     const t = await FG.tx.add({
       type: 'expense',
-      amount: e.amount,
+      amount: Math.round(Number(e.amount)) || 0,
       category: extra.category || FG.catIdBySchema('expense', e.category),
       account: extra.account || FG.paymentAccount(e.paymentMethod),
       date: e.transactionDate || FG.date.today(),
@@ -866,7 +890,7 @@ window.FG = window.FG || {};
       txs.forEach((t) => (t.type === 'income' ? (income += t.amount) : (expense += t.amount)));
       return { income, expense, net: income - expense, count: txs.length };
     },
-    inMonth: (txs, ym) => txs.filter((t) => t.date.startsWith(ym)),
+    inMonth: (txs, ym) => txs.filter((t) => (t.date || '').startsWith(ym)),
     byCategory(txs, type) {
       const map = {};
       let sum = 0;
