@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resolveUserId } from "@/lib/auth";
 import { buildUserProfile, mapExpenseRows, getTodayISO } from "@/lib/finguard/backend-helpers";
 import { runCashflowEngine, type BnplPlanInput } from "@/lib/finguard/cashflow";
 import { analyzeFinancialHealth } from "@/lib/finguard/anomaly";
 
 export async function GET(req: NextRequest) {
   try {
-    const userId = req.nextUrl.searchParams.get("userId");
+    const userId = resolveUserId(req, req.nextUrl.searchParams.get("userId"));
     if (!userId) {
-      return NextResponse.json({ error: "Thiếu userId." }, { status: 400 });
+      return NextResponse.json({ error: "Thiếu userId hoặc chưa đăng nhập." }, { status: 400 });
     }
 
     const todayISO = getTodayISO();

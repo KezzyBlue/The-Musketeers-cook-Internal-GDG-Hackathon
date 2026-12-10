@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resolveUserId } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { userId, incomeJson } = body;
+    const { userId: bodyUserId, incomeJson } = body;
+    const userId = resolveUserId(req, bodyUserId);
 
     if (!userId || !incomeJson) {
       return NextResponse.json({ error: "Thiếu userId hoặc dữ liệu thu nhập." }, { status: 400 });

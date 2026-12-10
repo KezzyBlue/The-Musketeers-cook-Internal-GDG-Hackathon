@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resolveUserId } from "@/lib/auth";
 import { parseExpenseOcr, type OcrExpenseJson } from "@/lib/finguard/anomaly";
 import { getTodayISO } from "@/lib/finguard/backend-helpers";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { userId, ocrJson, linkedBnplCartId } = body as {
-      userId: string;
+    const { userId: bodyUserId, ocrJson, linkedBnplCartId } = body as {
+      userId?: string;
       ocrJson: OcrExpenseJson;
       linkedBnplCartId?: number | string; // Truyền lên nếu category === "Trả nợ / Trả góp"
     };
+    const userId = resolveUserId(req, bodyUserId);
 
     if (!userId || !ocrJson) {
       return NextResponse.json({ error: "Thiếu userId hoặc dữ liệu chi tiêu." }, { status: 400 });

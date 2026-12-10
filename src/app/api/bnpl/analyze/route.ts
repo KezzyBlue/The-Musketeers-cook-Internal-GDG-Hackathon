@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resolveUserId } from "@/lib/auth";
 import {
   buildUserProfile,
   mapExpenseRows,
@@ -12,11 +13,12 @@ import { analyzeFinancialHealth } from "@/lib/finguard/anomaly";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { userId, newBnpl, savingDays } = body as {
-      userId: string;
+    const { userId: bodyUserId, newBnpl, savingDays } = body as {
+      userId?: string;
       newBnpl: BnplPlanInput;
       savingDays?: number;
     };
+    const userId = resolveUserId(req, bodyUserId);
 
     if (!userId || !newBnpl) {
       return NextResponse.json({ error: "Thiếu userId hoặc thông tin newBnpl." }, { status: 400 });

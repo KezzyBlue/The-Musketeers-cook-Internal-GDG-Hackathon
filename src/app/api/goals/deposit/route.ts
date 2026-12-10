@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resolveUserId } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { userId, goalId, amount } = body as {
-      userId: string;
+    const { userId: bodyUserId, goalId, amount } = body as {
+      userId?: string;
       goalId: number | string;
       amount: number;
     };
+    const userId = resolveUserId(req, bodyUserId);
 
     const depositAmount = Math.round(Number(amount));
     if (!userId || !goalId || !Number.isFinite(depositAmount) || depositAmount <= 0) {

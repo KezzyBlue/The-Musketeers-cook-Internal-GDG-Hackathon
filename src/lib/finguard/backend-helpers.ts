@@ -30,12 +30,23 @@ export function getTodayISO(): string {
  * sang đúng kiểu UserFinancialProfile mà cashflow.ts và anomaly.ts yêu cầu.
  */
 export function buildUserProfile(userRow: any, bnplRows: any[]): UserFinancialProfile {
+  const expectedIncomes = Array.isArray(userRow.expectedIncome)
+    ? userRow.expectedIncome
+    : Number(userRow.expectedIncome) > 0
+      ? [{ name: "Thu nhập hằng tháng", amount: Number(userRow.expectedIncome), dayOfMonth: 5 }]
+      : [];
+
+  const fixedExpenses = Array.isArray(userRow.fixedExpenses)
+    ? userRow.fixedExpenses
+    : Number(userRow.fixedExpenses) > 0
+      ? [{ name: "Chi phí cố định", amount: Number(userRow.fixedExpenses), dayOfMonth: 1 }]
+      : [];
+
   return {
     currentBalance: Number(userRow.balance ?? 0),
     minLivingBudget: Number(userRow.minLivingBudget ?? 0),
-    // expectedIncome và fixedExpenses trên DB cần là cột kiểu jsonb lưu mảng [{ name, amount, dayOfMonth }]
-    expectedIncomes: Array.isArray(userRow.expectedIncome) ? userRow.expectedIncome : [],
-    fixedExpenses: Array.isArray(userRow.fixedExpenses) ? userRow.fixedExpenses : [],
+    expectedIncomes,
+    fixedExpenses,
     existingDebts: (bnplRows ?? []).map((d) => ({
       id: String(d.id),
       provider: d.provider,

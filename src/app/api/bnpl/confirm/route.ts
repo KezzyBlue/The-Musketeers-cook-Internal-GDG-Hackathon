@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resolveUserId } from "@/lib/auth";
 import type { BnplPlanInput, DebtStatus } from "@/lib/finguard/cashflow";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const {
-      userId,
+      userId: bodyUserId,
       plan,
       decision,
       savingJarOptions,
     } = body as {
-      userId: string;
+      userId?: string;
       plan: BnplPlanInput;
       decision: Exclude<DebtStatus, "paid_off">; // "pending_48h" | "saving_jar" | "active"
       savingJarOptions?: {
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest) {
         initialCapital?: number;
       };
     };
+    const userId = resolveUserId(req, bodyUserId);
 
     if (!userId || !plan || !decision) {
       return NextResponse.json({ error: "Thiếu dữ liệu xác nhận." }, { status: 400 });
