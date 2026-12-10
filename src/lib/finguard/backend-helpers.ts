@@ -1,0 +1,163 @@
+import { GoogleGenAI } from "@google/genai";
+import { bnplCartSchema, expenseSchema, incomeSchema } from "./schema";
+import {
+  type UserFinancialProfile,
+  type BnplPlanInput,
+  type CashflowSimulationResult,
+  type DebtStatus,
+} from "./cashflow";
+import {
+  type ExpenseTransaction,
+  type FinancialHealthReport,
+} from "./anomaly";
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+/**
+ * Lấy ngày hôm nay dạng YYYY-MM-DD theo múi giờ Việt Nam (tránh lệch ngày khi deploy Vercel UTC).
+ */
+export function getTodayISO(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+/**
+ * Chuyển dữ liệu thô từ bảng `users` và `bnplCart` trên Supabase
+ * sang đúng kiểu UserFinancialProfile mà cashflow.ts và anomaly.ts yêu cầu.
+ */
+export function buildUserProfile(userRow: any, bnplRows: any[]): UserFinancialProfile {
+  return {
+    currentBalance: Number(userRow.balance ?? 0),
+    minLivingBudget: Number(userRow.minLivingBudget ?? 0),
+    // expectedIncome và fixedExpenses trên DB cần là cột kiểu jsonb lưu mảng [{ name, amount, dayOfMonth }]
+    expectedIncomes: Array.isArray(userRow.expectedIncome) ? userRow.expectedIncome : [],
+    fixedExpenses: Array.isArray(userRow.fixedExpenses) ? userRow.fixedExpenses : [],
+    existingDebts: (bnplRows ?? []).map((d) => ({
+      id: String(d.id),
+      provider: d.provider,
+      itemName: d.itemName ?? null,
+      totalPayable: Number(d.totalPayable),
+      itemPrice: d.itemPrice != null ? Number(d.itemPrice) : undefined,
+      selectedTerm: Number(d.selectedTerm),
+      remainingTerms:
+        d.remainingTerms != null ? Number(d.remainingTerms) : Number(d.selectedTerm),
+      amountPerTerm: Number(d.amountPerTerm),
+      dueDayOfMonth: Number(d.dueDayOfMonth),
+      status: d.debtStatus as DebtStatus,
+    })),
+  };
+}
+
+/**
+ * Chuyển các dòng từ bảng `expense` sang mảng ExpenseTransaction[] cho anomaly.ts.
+ */
+export function mapExpenseRows(rows: any[]): ExpenseTransaction[] {
+  return (rows ?? []).map((r) => ({
+    id: r.id != null ? String(r.id) : undefined,
+    amount: Number(r.amount),
+    category: r.category ?? null,
+    paymentMethod: r.paymentMethod ?? null,
+    transactionDate: r.transactionDate, // Chuỗi YYYY-MM-DD
+    transactionTime: r.transactionTime ?? null,
+    transactionId: r.transactionId ?? null,
+  }));
+}
+
+/**
+ * Gọi Gemini 2.5 Flash OCR ảnh chụp màn hình -> trả về JSON chuẩn theo schema.ts.
+ */
+export async function extractImageToJson(
+  base64Image: string,
+  mimeType: string,
+  mode: "bnpl" | "expense" | "income",
+  todayISO: string
+) {
+  const schemaMap = {
+    bnpl: bnplCartSchema,
+    expense: expenseSchema,
+    income: incomeSchema,
+  };
+
+  const promptMap = {
+    bnpl: `Trích xuất thông tin đơn hàng hoặc lịch trả góp BNPL từ ảnh chụp màn hình. Ngày hôm nay là ${todayISO}. Không tự suy đoán các trường không hiển thị trên ảnh.`,
+    expense: `Trích xuất thông tin giao dịch chi tiêu bị trừ tiền từ ảnh biên lai/biến động số dư. Ngày hôm nay là ${todayISO}. Nếu ảnh chỉ ghi ngày/tháng mà thiếu năm, hãy dùng năm hiện tại của ${todayISO}.`,
+    income: `Trích xuất thông tin giao dịch nhận tiền (thu nhập) từ ảnh biến động số dư. Ngày hôm nay là ${todayISO}. Nếu ảnh chỉ ghi ngày/tháng mà thiếu năm, hãy dùng năm hiện tại của ${todayISO}.`,
+  };
+
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    contents: [
+      {
+        inlineData: {
+          mimeType,
+          data: base64Image,
+        },
+      },
+      { text: promptMap[mode] },
+    ],
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: schemaMap[mode],
+      temperature: 0.1, // Giữ thấp để OCR bóc tách chính xác, không bịa số
+    },
+  });
+
+  if (!response.text) {
+    throw new Error("Gemini không trả về nội dung OCR.");
+  }
+
+  return JSON.parse(response.text);
+}
+
+/**
+ * Gọi Gemini Nudge sinh đoạn nhắc nhở tâm lý dựa trên kết quả của cashflow + anomaly.
+ * Chỉ gọi Gemini khi severity là WARNING hoặc DANGER để tiết kiệm quota.
+ */
+export async function generateNudgeMessage(
+  newBnpl: BnplPlanInput,
+  cashflow: CashflowSimulationResult,
+  health: FinancialHealthReport
+): Promise<string> {
+  if (health.severity !== "WARNING" && health.severity !== "DANGER") {
+    return cashflow.warningMessage;
+  }
+
+  const topAlerts = health.alerts
+    .slice(0, 3)
+    .map((a) => `- [${a.severity}] ${a.title}: ${a.message}`)
+    .join("\n");
+
+  const prompt = `Bạn là trợ lý tài chính FinGuard. Hãy viết MỘT đoạn nhắc nhở ngắn (tối đa 3 câu, khoảng 60-80 từ) bằng tiếng Việt tự nhiên, thẳng thắn nhưng đồng cảm với người trẻ sắp mua trả góp.
+
+Thông tin đơn hàng đang cân nhắc:
+- Sản phẩm: ${newBnpl.itemName ?? "Đơn hàng"} (${newBnpl.provider})
+- Tổng trả góp: ${newBnpl.totalPayable.toLocaleString("vi-VN")}đ (${newBnpl.selectedTerm} kỳ, mỗi kỳ ${newBnpl.amountPerTerm.toLocaleString("vi-VN")}đ)
+
+Kết quả mô phỏng dòng tiền:
+- Mức độ rủi ro: ${health.severity} (Điểm sức khỏe ví: ${health.healthScore}/100)
+- Cảnh báo dòng tiền: ${cashflow.warningMessage}
+- Phương án Hũ tích lũy thay thế: cần để dành ${cashflow.savingJarPlan.dailySavingAmount.toLocaleString("vi-VN")}đ/ngày trong ${cashflow.savingJarPlan.daysToSave} ngày.
+
+Các cảnh báo bất thường nổi bật:
+${topAlerts || "- Không có cảnh báo chi tiêu bổ sung."}
+
+Yêu cầu: Không dùng gạch đầu dòng, không lặp lại máy móc toàn bộ con số, nhấn mạnh vào rủi ro thủng ví/áp lực trả nợ và gợi ý nhẹ nhàng chuyển sang Hoãn 48 giờ hoặc Hũ tích lũy.`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt,
+      config: { temperature: 0.7 },
+    });
+
+    return response.text?.trim() || cashflow.warningMessage;
+  } catch (error) {
+    // Fallback an toàn nếu Gemini lỗi hoặc timeout
+    console.error("Gemini Nudge error:", error);
+    return cashflow.warningMessage;
+  }
+}
