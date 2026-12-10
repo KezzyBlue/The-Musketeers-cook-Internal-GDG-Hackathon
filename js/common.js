@@ -275,7 +275,57 @@ window.FG = window.FG || {};
       give(files);
     };
     document.addEventListener('paste', onPaste);
+    // Nút "Dán ảnh" một chạm (Clipboard API): điện thoại không có Ctrl+V. Trình duyệt không hỗ trợ thì ẩn nút.
+    const btn = opts.pasteBtn;
+    if (btn) {
+      if (!(navigator.clipboard && navigator.clipboard.read)) btn.hidden = true;
+      else {
+        btn.innerHTML = FG.icon('image', 16) + 'Dán ảnh';
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (opts.enabled && !opts.enabled()) return;
+          let items;
+          try {
+            items = await navigator.clipboard.read();
+          } catch (_) {
+            return onFile(null, new Error('Trình duyệt chưa cho đọc ảnh đã sao chép. Cho phép quyền dán, hoặc chọn ảnh từ máy.'));
+          }
+          const files = [];
+          for (const it of items) {
+            const type = it.types.find((t) => /^image\//.test(t));
+            if (type) files.push(new File([await it.getType(type)], 'anh-dan.' + type.split('/')[1], { type }));
+          }
+          if (!files.length) return onFile(null, new Error('Chưa có ảnh nào được sao chép. Chụp màn hình, bấm Sao chép rồi quay lại bấm Dán ảnh.'));
+          give(files);
+        });
+      }
+    }
     return { pick: () => input.click() };
+  };
+
+  // Thông báo trình duyệt cho lời nhắc nợ / món hết 48 giờ. Chỉ bắn khi người dùng mở app;
+  // shortcut: không có push từ server nên app đóng thì không nhắc, cần Backend + Web Push khi làm Giai đoạn 2.
+  FG.notify = {
+    supported: () => 'Notification' in window,
+    granted: () => 'Notification' in window && Notification.permission === 'granted',
+    // Gọi ngay trong sự kiện bấm (chưa await gì) để trình duyệt chịu hiện hộp xin quyền
+    ask: () => (FG.notify.supported() && Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(FG.notify.supported() && Notification.permission)),
+    // Mỗi lời nhắc (key) chỉ bắn một lần mỗi ngày
+    async show(key, title, body) {
+      if (!FG.notify.granted()) return;
+      const store = 'fg_notified_' + FG.date.today();
+      const sent = JSON.parse(localStorage.getItem(store) || '[]');
+      if (sent.includes(key)) return;
+      sent.push(key);
+      localStorage.setItem(store, JSON.stringify(sent));
+      const opts = { body, tag: key, icon: 'img/icon-192.png', badge: 'img/icon-192.png', data: { url: 'index.html' } };
+      try {
+        // Android Chrome chỉ cho hiện thông báo qua service worker
+        const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+        if (reg) return reg.showNotification(title, opts);
+        new Notification(title, opts);
+      } catch (_) {}
+    },
   };
 
   // ---------- Định dạng ----------

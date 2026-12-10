@@ -76,7 +76,7 @@
       busy = false;
     }
   }
-  FG.dropzone($('drop'), handle, { enabled: () => !$('pickStep').hidden });
+  FG.dropzone($('drop'), handle, { enabled: () => !$('pickStep').hidden, pasteBtn: $('pasteBtn') });
 
   $('drop').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-sample]');

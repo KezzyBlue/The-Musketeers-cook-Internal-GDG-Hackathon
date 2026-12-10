@@ -225,7 +225,7 @@
   .accounts{grid-auto-flow:row}
   .guard-cta{flex-wrap:wrap;padding:14px}
   .guard-cta .btn{width:100%}
-  .plan-bar{flex-wrap:wrap}
+  .plan-bar,.remind{flex-wrap:wrap}
   .due{grid-template-columns:40px minmax(0,1fr) auto}
   .sec-head{flex-wrap:wrap}
 }

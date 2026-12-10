@@ -114,6 +114,38 @@
     });
   }
 
+  // ---------- Nhắc nợ: kỳ trả góp trong 3 ngày tới / quá hạn, món hoãn đã hết 48 giờ ----------
+  async function renderRemind() {
+    const today = FG.date.today();
+    const dues = FG.cashflow.upcoming(profile, debts, 3).filter((x) => x.kind === 'debt');
+    const cools = (await FG.cooldowns.list()).filter((c) => c.status === 'waiting' && c.until <= new Date().toISOString());
+    const items = [
+      ...dues.map((x) => {
+        const days = Math.round((FG.date.parse(x.date) - FG.date.parse(today)) / 864e5);
+        const when = x.overdue ? 'đã quá hạn' : days === 0 ? 'đến hạn hôm nay' : days === 1 ? 'đến hạn ngày mai' : `đến hạn sau ${days} ngày`;
+        return { key: `due:${x.debtId}:${x.index}`, over: x.overdue, title: `${x.label} ${when}`, text: `${x.item ? x.item + ', ' : ''}kỳ ${x.index}/${x.total}: ${num(x.amount)} đ (${FG.date.short(x.date)})` };
+      }),
+      ...cools.map((c) => ({ key: `cool:${c.id}:${c.until}`, href: 'goals.html#cool', title: `Hết 48 giờ: ${c.item}`, text: 'Kiểm tra lại xem còn muốn mua không' })),
+    ];
+    const box = $('remind');
+    box.hidden = !items.length;
+    if (!items.length) return;
+    box.classList.toggle('is-over', items.some((i) => i.over));
+    const askBtn = FG.notify.supported() && Notification.permission === 'default' ? '<button class="link" type="button" id="notifyOn">Bật thông báo</button>' : '';
+    box.innerHTML = `${FG.icon('clock', 18)}<ul>${items
+      .map((i) => `<li><b>${FG.esc(i.title)}</b> <span>${FG.esc(i.text)}</span>${i.href ? ` <a class="link" href="${i.href}">Xem</a>` : ''}</li>`)
+      .join('')}</ul>${askBtn}`;
+    const fire = () => items.forEach((i) => FG.notify.show(i.key, 'FinGuard: ' + i.title, i.text));
+    if ($('notifyOn'))
+      $('notifyOn').addEventListener('click', async () => {
+        if ((await FG.notify.ask()) === 'granted') {
+          $('notifyOn').remove();
+          fire();
+        }
+      });
+    fire();
+  }
+
   // ---------- Lịch trả nợ sắp đến hạn ----------
   function renderDues() {
     const list = FG.cashflow.upcoming(profile, debts, 30);
@@ -534,6 +566,7 @@
     fc = remote ? remote.fc : profile.onboarded ? await FG.risk.forecast(30) : null;
     renderBalance();
     renderPlan();
+    renderRemind();
     renderDues();
     renderMonth();
     setView(view);

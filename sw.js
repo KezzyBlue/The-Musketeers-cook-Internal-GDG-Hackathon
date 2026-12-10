@@ -1,7 +1,7 @@
 // Service worker của FinGuard: cho cài lên màn hình chính và mở được khi mất mạng.
 // Có mạng thì luôn lấy bản mới nhất (mạng trước, bộ nhớ đệm sau), nên cập nhật code không bị kẹt bản cũ.
 // Đổi VERSION khi thêm hoặc bớt tệp trong SHELL.
-const VERSION = 'fg-v4';
+const VERSION = 'fg-v5';
 const SHELL = [
   './',
   'index.html', 'auth.html', 'onboarding.html', 'record.html', 'transactions.html', 'goals.html', 'guard.html', 'result.html',
@@ -22,6 +22,18 @@ self.addEventListener('activate', (e) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== FONTS).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+  );
+});
+
+// Bấm vào thông báo nhắc nợ: mở lại app (hoặc tab đang mở)
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((all) => {
+      const open = all.find((c) => c.url.startsWith(self.registration.scope));
+      return open ? open.focus().then((c) => c.navigate(url)) : self.clients.openWindow(url);
+    })
   );
 });
 

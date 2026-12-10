@@ -278,7 +278,7 @@
         if (img) URL.revokeObjectURL(img.url);
       }
     },
-    { multiple: true, enabled: () => step === 2 }
+    { multiple: true, enabled: () => step === 2, pasteBtn: $('pasteBtn') }
   );
 
   // ---------- Tóm tắt bên phải ----------

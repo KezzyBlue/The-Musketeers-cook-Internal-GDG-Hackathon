@@ -227,6 +227,8 @@
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const decision = b.dataset.act;
+    // "Chốt đơn & Bật nhắc nợ" / hoãn 48 giờ: xin quyền thông báo ngay trong cú bấm
+    if (decision !== 'saving_jar') FG.notify.ask();
     const jar = r.cashflow.savingJarPlan;
     $('actErr').textContent = '';
     $('acts').querySelectorAll('[data-act]').forEach((x) => (x.disabled = true));

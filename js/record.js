@@ -321,7 +321,7 @@
         $('scanIc').innerHTML = FG.icon('scan', 22);
       }
     },
-    { enabled: () => !document.querySelector('dialog[open]') }
+    { enabled: () => !document.querySelector('dialog[open]'), pasteBtn: $('pasteBtn') }
   );
 
   // ----- Review Card 2 (chi tiêu) & 3 (thu nhập) -----
