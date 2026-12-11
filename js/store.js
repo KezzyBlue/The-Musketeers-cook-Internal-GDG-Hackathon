@@ -1,10 +1,3 @@
-// Lớp dữ liệu trên máy (localStorage): tài khoản, giao dịch, hồ sơ tài chính, khoản trả góp, hũ, hàng chờ 48 giờ.
-// - 7 luồng có API trên Backend (OCR, phân tích/chốt BNPL, ghi chi/thu, nạp hũ, Dashboard) đi qua FG.backend (js/api.js).
-//   Ở chế độ giả lập, FG.backendLocal (cuối file này) chạy đúng 7 API đó tại máy bằng engine của Backend (js/engine.js).
-// - Đăng ký / đăng nhập / đăng xuất đi qua /api/auth/* khi có Backend (FG.config.HAS_BACKEND); demo và khách luôn trên máy.
-// - Các màn hình Backend chưa có API (Thiết lập tài chính, danh mục tự tạo, sửa/xóa giao dịch, hũ tự tạo,
-//   hàng chờ 48 giờ) luôn đọc/ghi trên máy, nên bật USE_MOCK = false vẫn không gặp lỗi 404.
-// - Số dư = số dư đầu kỳ + tổng giao dịch theo ví (tiền mặt, ngân hàng, ví điện tử); tiền trong hũ không tính là khả dụng.
 window.FG = window.FG || {};
 (function (FG) {
   const K = {
@@ -20,7 +13,7 @@ window.FG = window.FG || {};
     demoVersion: 'fg_demo_v',
     guest: 'fg_guest',
   };
-  const DEMO_VERSION = '3'; // tăng khi đổi kịch bản demo để dữ liệu cũ trên máy được làm mới
+  const DEMO_VERSION = '3';
   const read = (k, d) => {
     try {
       const v = JSON.parse(localStorage.getItem(k));
@@ -54,13 +47,9 @@ window.FG = window.FG || {};
     write(K.session, s);
   };
 
-  // ---------- Tài khoản ----------
   const DEMO_EMAIL = 'demo@finguard.vn';
   const DEMO_PASSWORD = 'demo1234';
 
-  // Tài khoản Backend: giữ một bản trên máy (remote: true) để các trang đọc phiên như cũ.
-  // Backend đặt cookie phiên; userId gửi kèm mỗi API là users.id trên Supabase.
-  // Địa chỉ không có /api/auth/* (mock-server chưa nối Backend, hosting tĩnh): dùng tài khoản trên máy
   const noAuthRoute = (e) => e && (e.status === 404 || e.status === 405);
   function saveRemoteUser(row, extra) {
     const users = read(K.users, []);
@@ -117,13 +106,11 @@ window.FG = window.FG || {};
 
     async login({ email, password }) {
       email = email.trim().toLowerCase();
-      // Tài khoản demo: gõ đúng email/mật khẩu demo thì luôn mở được (tự tạo + nạp dữ liệu 90 ngày nếu máy chưa có)
       if (email === DEMO_EMAIL && password === DEMO_PASSWORD) return FG.auth.loginDemo();
       if (FG.config.HAS_BACKEND) {
         try {
           const res = await FG.api.request('POST', '/api/auth/login', { email, password });
           const known = read(K.users, []).some((u) => u.id === String(res.user.id));
-          // Đăng nhập trên máy mới: tài khoản đã có trên Backend nên không bắt Thiết lập tài chính lại
           return saveRemoteUser(res.user, known ? {} : { onboarded: true });
         } catch (e) {
           if (!noAuthRoute(e)) throw e;
@@ -153,8 +140,6 @@ window.FG = window.FG || {};
       return FG.auth.currentUser();
     },
 
-    // Tài khoản khách: không cần email, mật khẩu. Mỗi trình duyệt có một tài khoản khách riêng;
-    // đăng xuất rồi bấm lại vẫn mở đúng dữ liệu cũ, nhưng sang máy khác hoặc xóa dữ liệu trình duyệt là không còn.
     guestOnDevice() {
       const id = localStorage.getItem(K.guest);
       return !!id && read(K.users, []).some((u) => u.id === id);
@@ -180,13 +165,11 @@ window.FG = window.FG || {};
         location.replace('auth.html');
       };
       const u = FG.auth.currentUser();
-      // Tài khoản Backend: xóa cookie phiên trên server; lỗi mạng vẫn đăng xuất trên máy
       if (u && u.remote && FG.config.HAS_BACKEND) FG.api.request('POST', '/api/auth/logout').then(done, done);
       else done();
     },
   };
 
-  // ---------- Giao dịch ----------
   const sortTx = (a, b) => (a.date === b.date ? (b.createdAt || '').localeCompare(a.createdAt || '') : (b.date || '').localeCompare(a.date || ''));
   const clean = (t) => ({
     type: t.type === 'income' ? 'income' : 'expense',
@@ -195,7 +178,6 @@ window.FG = window.FG || {};
     account: t.account || 'cash',
     date: t.date,
     note: (t.note || '').trim().slice(0, 80),
-    // trường của bảng expense/income trên Backend (có khi ghi qua Review Card); không có thì giữ giá trị cũ
     ...(t.paymentMethod ? { paymentMethod: t.paymentMethod } : {}),
     ...(t.transactionTime ? { transactionTime: t.transactionTime } : {}),
     ...(t.transactionId ? { transactionId: t.transactionId } : {}),
@@ -229,7 +211,6 @@ window.FG = window.FG || {};
       write(K.tx(uid()), all.filter((x) => x.id !== id));
       return t;
     },
-    // Dùng cho nút "Hoàn tác" sau khi xóa
     async restore(t) {
       const all = read(K.tx(uid()), []);
       all.push(t);
@@ -238,13 +219,11 @@ window.FG = window.FG || {};
     },
   };
 
-  // ---------- Hồ sơ tài chính (nhập ở trang Thiết lập) ----------
   const cleanProfile = (p) => ({
     onboarded: true,
     income: Math.round(Number(p.income) || 0),
     incomeLabel: (p.incomeLabel || '').trim().slice(0, 60) || 'Thu nhập hàng tháng',
     payday: Math.min(31, Math.max(1, Number(p.payday) || 1)),
-    // Mọi nguồn thu (nguồn chính = income/payday ở trên, giữ để tương thích hồ sơ cũ)
     expectedIncomes: FG.cashflow
       .incomesOf(p)
       .filter((x) => Number(x.amount) > 0)
@@ -254,11 +233,9 @@ window.FG = window.FG || {};
     fixed: (p.fixed || [])
       .filter((f) => f.name && Number(f.amount) > 0)
       .map((f) => ({ id: f.id || newId(), name: String(f.name).trim().slice(0, 40), amount: Math.round(Number(f.amount)), day: Math.min(31, Math.max(1, Number(f.day) || 1)) })),
-    // Kế hoạch bù đắp dòng tiền (khi vẫn mua dù có cảnh báo): bớt perDay đồng chi sinh hoạt mỗi ngày đến ngày until
     plan: p.plan && p.plan.perDay > 0 && p.plan.until >= FG.date.today() ? { perDay: Math.round(p.plan.perDay), until: p.plan.until, item: p.plan.item || '', cuts: p.plan.cuts || [] } : null,
   });
 
-  // ---------- Danh mục tự tạo ----------
   const HEX = /^#[0-9a-f]{6}$/i;
   function cleanCat(d, selfId) {
     const type = d.type === 'income' ? 'income' : 'expense';
@@ -301,13 +278,11 @@ window.FG = window.FG || {};
       FG.setCustomCategories(FG.customCategories.map((x) => (x.id === id ? c : x)));
       return c;
     },
-    // Xóa = ẩn khỏi danh sách chọn; giao dịch cũ vẫn hiện đúng tên, biểu tượng, màu
     async remove(id) {
       write(K.cats(uid()), read(K.cats(uid()), []).map((x) => (x.id === id ? { ...x, hidden: true } : x)));
       FG.setCustomCategories(FG.customCategories.map((x) => (x.id === id ? { ...x, hidden: true } : x)));
     },
   };
-  // Nạp sẵn danh mục tự tạo: bản mock đọc đồng bộ nên mọi trang có ngay; Backend thật thì trang chờ FG.categories.ready
   FG.categories.ready = (() => {
     try {
       if (!FG.auth.currentUser()) return Promise.resolve([]);
@@ -341,7 +316,6 @@ window.FG = window.FG || {};
     },
   };
 
-  // ---------- Khoản trả góp / mua trước trả sau ----------
   const cleanDebt = (d) => ({
     platform: String(d.platform || 'Khác').trim().slice(0, 30),
     item: String(d.item || '').trim().slice(0, 60),
@@ -379,7 +353,6 @@ window.FG = window.FG || {};
       const all = read(K.debts(uid()), []);
       write(K.debts(uid()), all.filter((x) => x.id !== id));
     },
-    // Trả kỳ tiếp theo: tăng số kỳ đã trả + ghi một khoản chi "Trả góp"
     async pay(id, account) {
       const all = read(K.debts(uid()), []);
       const d = all.find((x) => x.id === id);
@@ -398,7 +371,6 @@ window.FG = window.FG || {};
       });
       return { debt: d, transaction };
     },
-    // Hoàn tác "Đã trả"
     async unpay(id, txId) {
       const all = read(K.debts(uid()), []);
       const d = all.find((x) => x.id === id);
@@ -408,7 +380,6 @@ window.FG = window.FG || {};
     },
   };
 
-  // ---------- Hũ tích lũy (tiền để riêng, không tính vào số dư khả dụng) ----------
   FG.goals = {
     async list() {
       return read(K.goals(uid()), []);
@@ -427,7 +398,7 @@ window.FG = window.FG || {};
         ...(g.bnplCartId != null ? { bnplCartId: g.bnplCartId } : {}),
       };
       if (!data.perDay) data.perDay = Math.ceil((data.target - data.saved) / data.days / 1000) * 1000;
-      if (data.target > 0 && data.saved >= data.target) data.status = 'ready'; // đủ tiền ngay khi tạo (vd. canBuyNow)
+      if (data.target > 0 && data.saved >= data.target) data.status = 'ready';
       const all = read(K.goals(uid()), []);
       const goal = { id: newId(), ...data, createdAt: new Date().toISOString() };
       all.push(goal);
@@ -457,7 +428,6 @@ window.FG = window.FG || {};
     },
   };
 
-  // ---------- Hàng chờ 48 giờ ----------
   const COOL_MS = 48 * 3600 * 1000;
   FG.cooldowns = {
     HOURS: 48,
@@ -493,8 +463,6 @@ window.FG = window.FG || {};
       write(K.cool(uid()), all);
       return c;
     },
-    // Hết 48 giờ, kiểm tra lại rồi chọn hoãn tiếp: chạy lại đồng hồ trên chính món đó,
-    // không tạo món mới và không tính là "đã tránh mua"
     async restart(id) {
       const until = new Date(Date.now() + COOL_MS).toISOString();
       const all = read(K.cool(uid()), []);
@@ -509,14 +477,12 @@ window.FG = window.FG || {};
     },
   };
 
-  // ---------- Lần kiểm tra giỏ hàng gần nhất (trang Kiểm tra -> trang Kết quả) ----------
   FG.check = {
     get: () => read(K.check(uid()), null),
     set: (c) => write(K.check(uid()), Object.assign({ at: new Date().toISOString() }, c)),
     clear: () => localStorage.removeItem(K.check(uid())),
   };
 
-  // ---------- Dự báo số dư N ngày tới với dữ liệu đã lưu (Tổng quan, Kiểm tra, Thiết lập) ----------
   async function engineInput() {
     const [txs, goals, profile, debts] = await Promise.all([FG.tx.list(), FG.goals.list(), FG.profile.get(), FG.debts.list()]);
     return { txs, goals, profile, debts, start: FG.calc.available(FG.auth.currentUser(), txs, goals) };
@@ -526,8 +492,6 @@ window.FG = window.FG || {};
       const d = await engineInput();
       return Object.assign({ start: d.start }, FG.cashflow.forecast({ start: d.start, profile: d.profile, debts: d.debts, days: days || 30, txs: d.txs }));
     },
-    // USE_MOCK = false: số dư, nợ đang trả, dự báo và điểm sức khỏe lấy từ GET /api/dashboard,
-    // đổi sang đúng dạng FG.risk.forecast / FG.debts để các trang vẽ như cũ
     async remote(days) {
       days = days || 30;
       const d = await FG.backend.dashboard();
@@ -561,11 +525,6 @@ window.FG = window.FG || {};
     },
   };
 
-  // =====================================================================================================
-  // 7 API của Backend chạy ngay tại máy (USE_MOCK = true), và chạy trong mock-server (node mock-server/server.mjs).
-  // Cùng đầu vào, cùng cấu trúc JSON, cùng mã lỗi HTTP với BACKEND-CODE-FULL-v2.md; tính toán bằng đúng
-  // engine cashflow.ts + anomaly.ts (FG.engine). Dữ liệu đọc/ghi vào kho trên máy (FG.tx, FG.debts, FG.goals...).
-  // =====================================================================================================
   const OCR_DELAY = 1200;
   const NUDGE_DELAY = 400;
   const E = () => FG.engine;
@@ -575,7 +534,6 @@ window.FG = window.FG || {};
   const dayOf = (d) => d.dueDay || FG.date.parse(d.firstDue).getDate();
   const compact = (s) => s.replace(/-/g, '');
 
-  // ----- Đổi dữ liệu trên máy -> đúng dòng bảng Supabase mà Backend trả về -----
   const debtRow = (d, userId) => {
     const remainingTerms = Math.max(0, d.count - (d.paid || 0));
     return {
@@ -637,7 +595,6 @@ window.FG = window.FG || {};
     transactionTime: t.transactionTime || null,
     transactionId: t.transactionId || null,
   });
-  // BnplPlanInput cho engine: Backend map toàn bộ bảng bnplCart (engine tự lọc khoản "active")
   const planOf = (r) => ({
     id: String(r.id),
     provider: r.provider,
@@ -651,7 +608,6 @@ window.FG = window.FG || {};
     status: r.debtStatus,
   });
 
-  // UserFinancialProfile (= buildUserProfile của Backend) + ExpenseTransaction[] 120 ngày (= mapExpenseRows)
   async function engineData(userId) {
     const [txs, goals, profile, debts, cools] = await Promise.all([FG.tx.list(), FG.goals.list(), FG.profile.get(), FG.debts.list(), FG.cooldowns.list()]);
     const rows = [...debts.map((d) => debtRow(d, userId)), ...cools.filter((c) => c.status === 'waiting').map((c) => coolRow(c, userId))];
@@ -662,7 +618,6 @@ window.FG = window.FG || {};
       profile: {
         currentBalance: FG.calc.available(FG.auth.currentUser(), txs, goals),
         minLivingBudget: profile.buffer || 0,
-        // Backend chưa có cột này (buildUserProfile chưa truyền): bản giả lập tính từ "chi sinh hoạt/tháng" ở trang Thiết lập
         estimatedDailySpend: Math.round((profile.livingMonthly || 0) / 30),
         expectedIncomes: FG.cashflow.incomesOf(profile).map((x) => ({ name: x.name, amount: x.amount, dayOfMonth: x.dayOfMonth })),
         fixedExpenses: (profile.fixed || []).map((f) => ({ name: f.name, amount: f.amount, dayOfMonth: f.day })),
@@ -672,7 +627,6 @@ window.FG = window.FG || {};
     };
   }
 
-  // Lời nhắc: Backend gọi Gemini khi WARNING/DANGER, còn lại dùng cashflow.warningMessage. Bản giả lập viết theo mẫu.
   function nudgeOf(newBnpl, cashflow, health) {
     if (health.severity !== 'WARNING' && health.severity !== 'DANGER') return cashflow.warningMessage;
     const jar = cashflow.savingJarPlan;
@@ -684,7 +638,6 @@ window.FG = window.FG || {};
     return `Khoan chốt ${name} đã nhé. ${top ? top.message : cashflow.warningMessage} Thử Hoãn 48 giờ cho nguội cơn mua sắm, hoặc ${jarText}.`;
   }
 
-  // ----- Ghi vào kho trên máy (dùng chung cho bản giả lập và bản sao khi Backend thật lưu thành công) -----
   async function writeConfirm({ plan, decision, savingJarOptions }, res) {
     const platform = FG.provider(plan.provider);
     const name = plan.itemName || `Hũ tích lũy (${platform})`;
@@ -712,7 +665,6 @@ window.FG = window.FG || {};
       const o = savingJarOptions || {};
       const target = o.targetAmount != null ? o.targetAmount : plan.itemPrice != null ? plan.itemPrice : plan.totalPayable;
       const perDay = o.dailySavingAmount != null ? o.dailySavingAmount : 0;
-      // Backend có trả số đã có trong hũ thì theo Backend, để tiền không bị để riêng hai lần
       const saved = Math.min(res && res.goal && res.goal.savedAmount != null ? res.goal.savedAmount : o.initialCapital || 0, target);
       goal = await FG.goals.add({
         name,
@@ -741,7 +693,6 @@ window.FG = window.FG || {};
       transactionTime: e.transactionTime || null,
       transactionId: e.transactionId || null,
     });
-    // Trả một kỳ BNPL: Backend ghi bnplCartLog và trừ remainingTerms đi 1 (về 0 thì "paid_off")
     if (e.category === 'Trả nợ / Trả góp' && extra.linkedBnplCartId != null) {
       const id = String(extra.linkedBnplCartId);
       const d = (await FG.debts.list()).find((x) => String(x.id) === id || String(x.remoteId) === id);
@@ -764,7 +715,6 @@ window.FG = window.FG || {};
     });
   }
 
-  // ----- Ảnh mẫu: tên tệp quyết định tình huống thử (Backend thật thì Gemini đọc nội dung ảnh) -----
   function mockOcr(mode, name) {
     const n = String(name || '').toLowerCase();
     const today = FG.date.today();
@@ -896,17 +846,15 @@ window.FG = window.FG || {};
         health,
         activeDebts: rows.filter((r) => r.debtStatus === 'active' && r.remainingTerms > 0),
         pending48hList: rows.filter((r) => r.debtStatus === 'pending_48h'),
-        savingJars: goals.map(jarOf), // Backend trả mọi hũ, kể cả hũ đã đủ (progressPercent 100)
+        savingJars: goals.map(jarOf),
       };
     },
 
-    // Hũ do Backend tạo mang remoteId; hũ tự tạo trên máy thì không (nạp tại máy)
     remoteGoalId(goalId) {
       const g = read(K.goals(uid()), []).find((x) => String(x.id) === String(goalId));
       return g && g.remoteId != null ? g.remoteId : null;
     },
 
-    // Bản sao trên máy sau khi Backend thật lưu thành công (USE_MOCK = false)
     mirror: {
       confirm: (body, res) => writeConfirm(body, res),
       expense: (body, res, extra) => writeExpense({ ...body.ocrJson, ...(res.expense || {}) }, { ...extra, linkedBnplCartId: body.linkedBnplCartId, note: extra.note || body.ocrJson.merchant || '' }),
@@ -915,7 +863,6 @@ window.FG = window.FG || {};
     },
   };
 
-  // ---------- Tính toán ----------
   FG.calc = {
     balances(user, txs) {
       const o = (user && user.opening) || {};
@@ -925,7 +872,6 @@ window.FG = window.FG || {};
       });
       return { ...acc, total: Object.values(acc).reduce((a, b) => a + b, 0) };
     },
-    // Tiền đã để vào hũ: vẫn nằm trong tài khoản nhưng không được tiêu
     reserved: (goals) => (goals || []).filter((g) => g.status !== 'done').reduce((a, g) => a + (g.saved || 0), 0),
     available(user, txs, goals) {
       return FG.calc.balances(user, txs).total - FG.calc.reserved(goals);
@@ -948,7 +894,6 @@ window.FG = window.FG || {};
         .map(([id, amount]) => ({ cat: FG.cat(id), amount, share: sum ? amount / sum : 0 }))
         .sort((a, b) => b.amount - a.amount);
     },
-    // Chuỗi theo ngày cho biểu đồ: số dư cuối ngày, tổng thu, tổng chi
     daily(user, txs, days) {
       const end = FG.date.today();
       const start = FG.date.addDays(end, -(days - 1));
@@ -973,7 +918,6 @@ window.FG = window.FG || {};
     },
   };
 
-  // ---------- Dữ liệu demo (kịch bản thuyết trình, xem FG.seed.DEMO) ----------
   const firstDueFromDay = (dueDay, paid) => FG.cashflow.firstDueFromDay(dueDay, paid);
 
   FG.seed = {
@@ -1019,7 +963,6 @@ window.FG = window.FG || {};
         if (rnd() < 0.04) add(d, 'expense', 'education', 'cash', between(30000, 150000), pick(['Photo tài liệu', 'Sách giáo trình']));
         if (rnd() < 0.03) add(d, 'expense', 'health', 'cash', between(40000, 160000), 'Thuốc');
       }
-      // các kỳ trả góp đã trả trong 90 ngày qua
       (debts || []).forEach((dbt) =>
         FG.cashflow
           .dues(dbt)
@@ -1029,12 +972,10 @@ window.FG = window.FG || {};
       return out;
     },
 
-    // Ghi toàn bộ dữ liệu demo theo FG.seed.DEMO (nhúng trong code để chạy được cả khi mở file trực tiếp)
     applyDemo() {
       const D = FG.seed.DEMO;
       const debts = D.debts.map((d, i) => ({ id: 'demo-d' + i, platform: d.platform, item: d.item, amount: d.amount, count: d.count, paid: d.paid, firstDue: firstDueFromDay(d.dueDay, d.paid), source: 'ai' }));
       const txs = FG.seed.demoTransactions(debts);
-      // số dư đầu kỳ được chọn sao cho số dư cuối cùng khớp D.balances
       const opening = {};
       FG.ACCOUNTS.forEach((a) => {
         const net = txs.filter((t) => t.account === a.id).reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
@@ -1074,7 +1015,6 @@ window.FG = window.FG || {};
       const cur = FG.auth.currentUser();
       if (cur && cur.id === 'demo') setSessionUser({ opening, onboarded: true });
     },
-    // Tài khoản demo cũ (bản 1) được làm mới sang kịch bản sinh viên
     ensureDemo() {
       const cur = FG.auth.currentUser();
       if (cur && cur.id === 'demo' && localStorage.getItem(K.demoVersion) !== DEMO_VERSION) FG.seed.applyDemo();
@@ -1084,9 +1024,6 @@ window.FG = window.FG || {};
       FG.seed.ensureDemo();
     },
 
-    // Ngày tính tương đối so với hôm nay: dueDay = ngày đến hạn hàng tháng, paid = số kỳ đã trả,
-    // hoursAgo = tạo cách đây bao nhiêu giờ. balances = số dư cuối cùng của từng tài khoản
-    // (giao dịch 90 ngày qua được sinh tự động cho khớp).
     DEMO: {
       profile: {
         income: 4000000,

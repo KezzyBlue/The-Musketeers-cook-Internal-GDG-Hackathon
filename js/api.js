@@ -1,18 +1,5 @@
-// Lớp nối Backend: 7 API Route của Backend Next.js (BACKEND-CODE-FULL-v2.md). Mọi trang chỉ gọi FG.backend.*
-//   POST /api/ocr/extract           FormData { file, mode: "bnpl"|"expense"|"income" } -> { mode, data, parseCheck? }
-//   POST /api/bnpl/analyze          { userId, newBnpl, savingDays? }                    -> { cashflow, health, nudgeMessage }
-//   POST /api/bnpl/confirm          { userId, plan, decision, savingJarOptions? }       -> { ok, bnplCart, goal }
-//   POST /api/transactions/expense  { userId, ocrJson, linkedBnplCartId? }              -> { ok, expense } | 400 { ok:false, reason } | 409
-//   POST /api/transactions/income   { userId, incomeJson }                              -> { ok, income }  | 400 | 409
-//   POST /api/goals/deposit         { userId, goalId, amount }                          -> { ok, goalId, savedAmount, targetAmount, remainingAmount, isCompleted }
-//   GET  /api/dashboard?userId=     -> { profile, cashflow, health, activeDebts, pending48hList, savingJars }
-// Đăng nhập: POST /api/auth/register | /api/auth/login | /api/auth/logout (gọi từ FG.auth, js/store.js).
-// USE_MOCK = true: cùng 7 hàm chạy trong trình duyệt (FG.backendLocal, js/store.js), cùng cấu trúc JSON, cùng mã lỗi.
-// USE_MOCK = false: sau khi Backend lưu thành công, bản sao được ghi vào dữ liệu trên máy (FG.backendLocal.mirror)
-// để các trang chưa có API (Sổ giao dịch, Mục tiêu, Tổng quan) cập nhật ngay.
 window.FG = window.FG || {};
 (function (FG) {
-  // Lỗi có mã HTTP và thân JSON của Backend: err.status (400, 404, 409, 500), err.data ({ ok:false, reason } | { error })
   class ApiError extends Error {
     constructor(status, data) {
       super((data && (data.error || data.message)) || 'Máy chủ trả về lỗi ' + status + '.');
@@ -29,7 +16,6 @@ window.FG = window.FG || {};
     try {
       res = await fetch(FG.config.API_BASE_URL + path, {
         method,
-        // FormData: KHÔNG tự đặt Content-Type, trình duyệt tự thêm boundary multipart
         headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
         body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
       });
@@ -40,7 +26,6 @@ window.FG = window.FG || {};
     if (!res.ok) throw new ApiError(res.status, data);
     return data;
   }
-  // Đường dẫn 7 API: điền trong FG.config.API_PATHS (js/config.js); để "" thì dùng mặc định dưới đây
   const DEFAULT_PATHS = {
     ocrExtract: '/api/ocr/extract',
     bnplAnalyze: '/api/bnpl/analyze',
@@ -55,12 +40,10 @@ window.FG = window.FG || {};
 
   const local = () => FG.backendLocal;
   const remote = () => !FG.config.USE_MOCK;
-  // Tài khoản Backend: id là users.id trên Supabase; tài khoản trên máy: id cục bộ
   const userId = () => (FG.auth.currentUser() || {}).id;
 
   FG.backend = {
     userId,
-    // file: Blob/File ảnh, name: tên tệp (mock đọc tên tệp để chọn tình huống thử, vd. "...-other.png")
     ocrExtract(file, mode, name) {
       if (!remote()) return local().ocrExtract(file, mode, name || file.name || 'image.jpg');
       const fd = new FormData();
@@ -79,7 +62,6 @@ window.FG = window.FG || {};
       await local().mirror.confirm(body, res);
       return res;
     },
-    // extra: { linkedBnplCartId, note, account } — note/account chỉ lưu trên máy (Backend chưa có cột)
     async saveExpense(ocrJson, extra) {
       extra = extra || {};
       const body = { userId: userId(), ocrJson };
@@ -96,7 +78,6 @@ window.FG = window.FG || {};
       await local().mirror.income(body, res, extra || {});
       return res;
     },
-    // goalId: id hũ trên máy. Hũ do Backend tạo (qua /bnpl/confirm) mang remoteId; hũ tự tạo trên máy thì nạp tại chỗ
     async depositGoal(goalId, amount) {
       const rid = remote() ? local().remoteGoalId(goalId) : null;
       if (rid == null) return local().deposit({ userId: userId(), goalId, amount });

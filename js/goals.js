@@ -1,4 +1,3 @@
-// Trang Mục tiêu: hũ tích lũy (để riêng mỗi ngày, mua thẳng) + hàng chờ 48 giờ (đếm ngược, quyết định lại)
 (function (FG) {
   const user = FG.requireAuth();
   if (!user) return;
@@ -13,7 +12,6 @@
 
   $('newJarBtn').innerHTML = FG.icon('plus', 18) + 'Tạo hũ mới';
 
-  // ---------- Tổng quan ----------
   function renderSum() {
     const saved = FG.calc.reserved(goals);
     const avoided = cools.filter((c) => c.status === 'dropped').reduce((a, c) => a + (c.total || 0), 0);
@@ -26,7 +24,6 @@
       <div class="count"><dt>Đang chờ</dt><dd class="num">${waiting} món</dd></div>`;
   }
 
-  // ---------- Hũ ----------
   function jarCard(g) {
     const pct = Math.min(100, Math.round((g.saved / g.target) * 100)) || 0;
     const left = Math.max(0, g.target - g.saved);
@@ -60,7 +57,6 @@
     $('jarList').querySelectorAll('[data-otherform] input').forEach((i) => FG.money.bind(i));
   }
 
-  // Nạp vào hũ: POST /api/goals/deposit -> { savedAmount, targetAmount, remainingAmount, isCompleted }
   async function deposit(id, amount) {
     const g = goals.find((x) => x.id === id);
     let res;
@@ -71,7 +67,6 @@
     }
     await reload();
     const msg = res.isCompleted ? `Hũ ${g.name} đã đủ ${num(res.targetAmount)} đ. Mua thẳng được rồi!` : `Đã để ${num(amount)} đ vào hũ ${g.name}, còn thiếu ${num(res.remainingAmount)} đ`;
-    // Hoàn tác chỉ làm được trên máy (Backend chưa có API rút tiền khỏi hũ)
     FG.toast(
       msg,
       FG.config.USE_MOCK && {
@@ -137,7 +132,6 @@
     if (v > 0) deposit(card.dataset.id, v);
   });
 
-  // ---------- Tạo hũ ----------
   const dlg = $('jarDialog');
   FG.money.bind($('jTarget'), perPreview);
   $('jDays').addEventListener('change', perPreview);
@@ -169,7 +163,6 @@
     FG.toast('Đã tạo hũ ' + name);
   });
 
-  // ---------- Hàng chờ 48 giờ ----------
   const H48 = FG.cooldowns.HOURS * 3600e3;
   const pad = (n) => String(n).padStart(2, '0');
   function remain(c) {
@@ -230,7 +223,6 @@
     if (!li) return;
     const c = cools.find((x) => x.id === li.dataset.id);
     if (e.target.closest('[data-again]')) {
-      // Trang Kết quả đọc chk.plan (BnplPlanInput của Backend)
       FG.check.set({
         plan: {
           provider: FG.providerCode(c.platform),
@@ -260,7 +252,6 @@
     }
   });
 
-  // ---------- Khởi động ----------
   async function reload() {
     [goals, cools, txs] = await Promise.all([FG.goals.list(), FG.cooldowns.list(), FG.tx.list()]);
     renderSum();

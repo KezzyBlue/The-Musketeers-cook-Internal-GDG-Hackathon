@@ -1,4 +1,3 @@
-/* FinGuard — Mực & vàng. Màn hình vừa và nhỏ (nạp sau style.css). */
 @media (max-width:1100px){
   .dash-grid,.rec-grid{grid-template-columns:1fr;gap:36px}
   .recent,.today{position:static}
@@ -29,7 +28,6 @@
   .tabbar .tab-add[aria-current="page"]{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--accent);color:var(--btn-fg)}
   .toast{bottom:88px}
 
-  /* Tổng quan */
   .greet{flex-direction:column;gap:2px;margin-bottom:14px}
   .greet h1{font-size:19px}
   .hero .note-body{padding:24px 22px 0;min-height:0}
@@ -52,7 +50,6 @@
   .sheet-amount input{font-size:52px}
   .pad button{height:44px}
 
-  /* Ghi thu chi */
   .entry{padding:8px;border-radius:var(--r-lg)}
   .e-note{padding:18px 18px 0;min-height:0}
   .e-top{flex-wrap:wrap}
@@ -76,7 +73,6 @@
   .e-foot .btn-lg{flex:1;min-width:0}
   .today{padding:18px 16px 6px;border-radius:var(--r-lg)}
 
-  /* Sổ giao dịch */
   .head-actions{order:2}
   .toolbar{gap:8px}
   .month-pick{width:100%;justify-content:space-between}
@@ -102,7 +98,6 @@
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
-/* ---------- Tính năng dự báo: màn hình vừa ---------- */
 @media (max-width:1100px){
   .ob-grid{grid-template-columns:1fr}
   .ob-sum{position:static}
@@ -115,7 +110,6 @@
 @media (max-width:980px) and (min-width:761px){
   .topbar-end .btn{width:42px;padding:0;font-size:0;gap:0}
 }
-/* ---------- Tính năng dự báo: điện thoại ---------- */
 @media (max-width:760px){
   .tabbar{grid-template-columns:repeat(2,1fr) 72px repeat(2,1fr)}
   .tabbar a{font-size:11px}
@@ -152,7 +146,6 @@
   .steps li.is-current{flex:1}
 }
 
-/* ---------- Kiểm tra trước khi mua + Kết quả ---------- */
 @media (max-width:1100px){
   .gd-grid,.res-grid{grid-template-columns:1fr}
   .gd-ctx{position:static}
@@ -189,7 +182,6 @@
   .scan i{animation:none;transform:translateY(120px)}
 }
 
-/* ---------- Mục tiêu ---------- */
 @media (max-width:980px){
   .cool{grid-template-columns:52px minmax(0,1fr) auto}
   .cool-act{grid-column:1 / -1}
@@ -205,9 +197,7 @@
   .jar-two{grid-template-columns:1fr}
 }
 
-/* ---------- Tổng quan: dự báo ---------- */
 @media (max-width:1100px){
-  /* Một cột: bỏ hai khung cột để xếp lại thứ tự — việc cần làm trước, biểu đồ và thống kê sau */
   .dash-main,.dash-side{display:contents}
   .dash-grid{grid-template-areas:"dues" "cta" "recent" "chart" "month";gap:20px}
   .dg-dues{grid-area:dues}

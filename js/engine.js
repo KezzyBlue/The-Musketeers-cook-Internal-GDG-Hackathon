@@ -1,35 +1,7 @@
-// FILE SINH TỰ ĐỘNG bởi tools/build-engine.mjs từ engine/cashflow.ts + engine/anomaly.ts. KHÔNG SỬA TAY.
-// FG.engine = { runCashflowEngine, analyzeFinancialHealth, parseExpenseOcr, dedupeTransactions, DEFAULT_HEALTH_CONFIG }
 (function (root) {
-  // ----- cashflow.ts -----
   const cashflow = (function () {
-// Công thức dòng tiền theo từng ngày t (0 -> horizonDays - 1):
-//
-//   Số_dư(t) = Số_dư(t - 1)
-//            + Thu_nhập_định_kỳ(t)
-//            - Chi_phí_cố_định_tháng(t)          <- tiền trọ, wifi, điện nước ước tính...
-//            - Chi_tiêu_sinh_hoạt_ngày(t)        <- estimatedDailySpend (tiền ăn, đi lại...)
-//            - Kỳ_nợ_BNPL_cũ_đến_hạn(t)
-//            - Kỳ_nợ_BNPL_mới_đến_hạn(t)         <- chỉ có ở đơn mới
-//
-// Engine chạy mô phỏng hai lần trên cùng một bộ dữ liệu:
-//   (A) BASELINE : không mua đơn mới
-//   (B) SCENARIO : có mua đơn mới
-// So sánh (A) và (B) để phân biệt rõ:
-//   - "NONE"          : An toàn (toàn bộ 60 ngày >= minLivingBudget)
-//   - "NEW_BNPL"      : Chính đơn mới làm thủng ngưỡng an toàn
-//   - "ALREADY_SHORT" : Vốn dĩ ngân sách đã thiếu trước cả khi mua đơn mới
-//
-// Quy ước quan trọng:
-//   - currentBalance là số dư thực có hôm nay (Snapshot Balance).
-//   - Mặc định các sự kiện thu/chi/nợ/chi tiêu ngày rơi đúng hôm nay (dayIndex = 0)
-//     được coi là ĐÃ phản ánh trong currentBalance (todayEventsAlreadyInBalance = true)
-//     để tránh tính trùng hai lần.
-//   - remainingTerms = số kỳ CHƯA trả (không gồm kỳ đã trừ trong số dư).
 
-// 1. KIỂU DỮ LIỆU ĐẦU VÀO (INPUT TYPES)
                                                                               
-
                                 
               
                    
@@ -43,13 +15,11 @@
                                                                                                                           
                                                                        
  
-
                                     
                
                  
                                                                                                         
  
-
                                        
                                                                                               
                                                                                                                             
@@ -58,24 +28,17 @@
                                                                                                              
                                                                                          
  
-
                                   
                                                                               
                                                                                             
                                                                                                                
                                                                                                               
  
-
-// ----------------------------------------------------------------------------
-// 2. KIỂU DỮ LIỆU ĐẦU RA (OUTPUT TYPES)
-// ----------------------------------------------------------------------------
-
                              
                                                                                    
                 
                                                                                     
  
-
                                      
                    
                                          
@@ -86,10 +49,8 @@
                                                                                        
                                                                        
  
-
                                                                   
                                                                         
-
                                            
                             
                   
@@ -127,12 +88,6 @@
            
                                  
  
-
-// ----------------------------------------------------------------------------
-// 3. CÁC HÀM TIỆN ÍCH & KIỂM TRA ĐẦU VÀO (HELPERS & VALIDATION)
-// ----------------------------------------------------------------------------
-
-// Chuẩn hóa ngày trong tháng để tháng 2 (28/29 ngày) hoặc tháng 30 ngày không bỏ sót lịch ngày 31
 function isSameDayOfMonth(date      , targetDay        )          {
   const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
   return date.getDate() === Math.min(targetDay, lastDay);
@@ -151,14 +106,13 @@ function addDays(base      , n        )       {
   return d;
 }
 
-/** Lấy "Hôm nay" theo lịch Việt Nam, tránh lệch ngày khi server chạy ở múi giờ UTC. */
 function todayInTimeZone(tz = "Asia/Ho_Chi_Minh")       {
   const iso = new Intl.DateTimeFormat("en-CA", {
     timeZone: tz,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date()); // YYYY-MM-DD
+  }).format(new Date());
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 }
@@ -167,7 +121,6 @@ const vnd = new Intl.NumberFormat("vi-VN");
 const fmt = (n        ) => vnd.format(Math.round(n));
 const clamp = (n        , lo        , hi        ) => Math.min(hi, Math.max(lo, n));
 
-/** Kiểm tra tính hợp lệ của dữ liệu đầu vào trước khi mô phỏng. */
 function validateInputs(
   profile                      ,
   newBnpl               ,
@@ -200,10 +153,6 @@ function validateInputs(
   }
 }
 
-// ----------------------------------------------------------------------------
-// 4. LÕI MÔ PHỎNG DÒNG TIỀN (SIMULATION CORE)
-// ----------------------------------------------------------------------------
-
                   
                    
                
@@ -211,25 +160,17 @@ function validateInputs(
                         
                        
  
-
                   
                  
                                                                 
                                                             
  
-
                       
                   
                       
                            
                                
  
-
-/**
- * Chạy mô phỏng từng ngày cho 1 kịch bản:
- * - newBnpl = null : kịch bản BASELINE (không mua đơn mới)
- * - newBnpl != null: kịch bản SCENARIO (có mua đơn mới)
- */
 function simulate(
   profile                      ,
   newBnpl                      ,
@@ -237,7 +178,6 @@ function simulate(
 )         {
   const { startDate, horizonDays, skipTodayEvents, activeDebts } = ctx;
 
-  // Khởi tạo bộ đếm số kỳ còn lại riêng cho mỗi lần chạy để 2 kịch bản độc lập hoàn toàn
   const termsLeft = activeDebts.map((d) => d.remainingTerms ?? d.selectedTerm);
   let newTermsLeft = newBnpl ? newBnpl.remainingTerms ?? newBnpl.selectedTerm : 0;
   const dailySpend = profile.estimatedDailySpend ?? 0;
@@ -252,11 +192,9 @@ function simulate(
     const dateStr = toISODate(date);
     const events               = [];
 
-    // Nếu skipTodayEvents = true, các khoản rơi vào hôm nay (dayIndex = 0) đã nằm trong currentBalance
     const applyRecurring = !(dayIndex === 0 && skipTodayEvents);
 
     if (applyRecurring) {
-      // 4.1 Cộng thu nhập định kỳ đến hạn trong ngày
       for (const inc of profile.expectedIncomes) {
         if (isSameDayOfMonth(date, inc.dayOfMonth)) {
           balance += inc.amount;
@@ -264,7 +202,6 @@ function simulate(
         }
       }
 
-      // 4.2 Trừ chi phí cố định hàng tháng đến hạn trong ngày
       for (const exp of profile.fixedExpenses) {
         if (isSameDayOfMonth(date, exp.dayOfMonth)) {
           balance -= exp.amount;
@@ -272,7 +209,6 @@ function simulate(
         }
       }
 
-      // 4.3 Trừ chi tiêu sinh hoạt ước tính hàng ngày (tiền ăn, xăng xe, cà phê...)
       if (dailySpend > 0) {
         balance -= dailySpend;
         events.push({
@@ -282,7 +218,6 @@ function simulate(
         });
       }
 
-      // 4.4 Trừ các kỳ nợ BNPL cũ đang active đến hạn trong ngày
       activeDebts.forEach((debt, idx) => {
         if (termsLeft[idx] > 0 && isSameDayOfMonth(date, debt.dueDayOfMonth)) {
           balance -= debt.amountPerTerm;
@@ -296,7 +231,6 @@ function simulate(
       });
     }
 
-    // 4.5 Trừ kỳ nợ BNPL mới đang kiểm tra (ưu tiên firstDueDate nếu có, nếu không thì bắt đầu từ kỳ sau hôm nay)
     if (newBnpl && newTermsLeft > 0) {
       const started = newBnpl.firstDueDate ? dateStr >= newBnpl.firstDueDate : dayIndex > 0;
       if (started && isSameDayOfMonth(date, newBnpl.dueDayOfMonth)) {
@@ -310,7 +244,6 @@ function simulate(
       }
     }
 
-    // 4.6 Đối chiếu số dư cuối ngày với ngưỡng đệm an toàn
     const deficitAmount =
       balance < profile.minLivingBudget ? profile.minLivingBudget - balance : 0;
 
@@ -323,7 +256,6 @@ function simulate(
   return { days, firstDeficitIdx, minIdx };
 }
 
-/** Tổng hợp nguyên nhân gây ra điểm thâm hụt đầu tiên để hiển thị cho người dùng. */
 function describeFirstDeficit(run        , baseRun               ) {
   if (run.firstDeficitIdx < 0) return null;
   const day = run.days[run.firstDeficitIdx];
@@ -334,7 +266,6 @@ function describeFirstDeficit(run        , baseRun               ) {
     ...negatives.filter((e) => e.type !== "NEW_DEBT"),
   ].map((e) => e.label);
 
-  // Trường hợp đơn mới đã trừ tiền ở kỳ trước đó và làm hụt dần tới hôm nay mới thủng ngưỡng
   if (baseRun) {
     const impact = baseRun.days[day.dayIndex].balance - day.balance;
     const hasNewDebtToday = day.events.some((e) => e.type === "NEW_DEBT");
@@ -354,10 +285,6 @@ function describeFirstDeficit(run        , baseRun               ) {
   };
 }
 
-// ----------------------------------------------------------------------------
-// 5. API CHÍNH: RUN CASHFLOW ENGINE
-// ----------------------------------------------------------------------------
-
 function runCashflowEngine(
   profile                      ,
   newBnpl               ,
@@ -369,8 +296,6 @@ function runCashflowEngine(
   const startDate = options.startDate ? new Date(options.startDate) : todayInTimeZone();
   startDate.setHours(0, 0, 0, 0);
 
-  // BƯỚC 1: Lọc nợ cũ — chỉ giữ khoản đang gánh ("active") và còn kỳ chưa trả
-  // (Loại bỏ món đang hoãn 48h "pending_48h", hũ tích lũy "saving_jar" và đã trả xong "paid_off")
   const activeExistingDebts = profile.existingDebts.filter(
     (d) => (d.status ?? "active") === "active" && (d.remainingTerms ?? d.selectedTerm) > 0
   );
@@ -382,7 +307,6 @@ function runCashflowEngine(
     activeDebts: activeExistingDebts,
   };
 
-  // BƯỚC 2: Chạy mô phỏng song song 2 kịch bản (Không mua vs. Có mua)
   const base = simulate(profile, null, ctx);
   const sim = simulate(profile, newBnpl, ctx);
 
@@ -397,7 +321,6 @@ function runCashflowEngine(
     events: d.events,
   }));
 
-  // BƯỚC 3: Kết luận trạng thái (SAFE / DANGER) và phân loại nguyên nhân
   const isSafe = sim.firstDeficitIdx === -1;
   const baselineSafe = base.firstDeficitIdx === -1;
   const cause                = isSafe ? "NONE" : baselineSafe ? "NEW_BNPL" : "ALREADY_SHORT";
@@ -407,7 +330,6 @@ function runCashflowEngine(
   const minPoint = sim.days[sim.minIdx];
   const baseMin = base.days[base.minIdx];
 
-  // Tính phần thâm hụt TĂNG THÊM do riêng đơn mới (lấy kịch bản có mua trừ kịch bản baseline)
   const extras = sim.days
     .map((d, i) => ({
       dayIndex: d.dayIndex,
@@ -438,21 +360,16 @@ function runCashflowEngine(
     )} VNĐ so với ngưỡng sinh hoạt. ${worsen}`;
   }
 
-  // BƯỚC 4: Tính lộ trình Hũ tích lũy mua thẳng (Saving Jar Plan)
-  // Tính tiền dư ròng hàng tháng sau khi đã trừ chi cố định, sinh hoạt hàng ngày và nợ cũ
   const monthlyIncome = profile.expectedIncomes.reduce((s, i) => s + i.amount, 0);
   const monthlyFixed = profile.fixedExpenses.reduce((s, e) => s + e.amount, 0);
   const monthlyDailyLiving = (profile.estimatedDailySpend ?? 0) * 30;
   const monthlyExistingDebt = activeExistingDebts.reduce((s, d) => s + d.amountPerTerm, 0);
 
-  // Chỉ trích tối đa 50% tiền dư hàng tháng để tích lũy nhằm tránh bóp nghẹt sinh hoạt
   const monthlyNetSurplus =
     monthlyIncome - monthlyFixed - monthlyDailyLiving - monthlyExistingDebt;
   const safeDailySaving = Math.max(0, (monthlyNetSurplus * 0.5) / 30);
 
-  // Mục tiêu hũ tích lũy ưu tiên giá mua thẳng (itemPrice) để thấy rõ lợi ích tránh phí/lãi BNPL
   const targetAmount = newBnpl.itemPrice ?? newBnpl.totalPayable;
-  // Tiền dư chắc chắn có thể trích dùng ngay = phần đáy thấp nhất của baseline vượt ngưỡng an toàn
   const initialCapital = Math.max(0, baseMin.balance - profile.minLivingBudget);
   const remainingAmount = Math.max(0, targetAmount - initialCapital);
   const canBuyNow = remainingAmount === 0;
@@ -478,15 +395,12 @@ function runCashflowEngine(
       canBuyNow || (safeDailySaving > 0 && dailySavingAmount <= Math.ceil(safeDailySaving)),
   };
 
-  // BƯỚC 5: Tính Kế hoạch bù đắp dòng tiền (nếu user vẫn muốn chốt đơn bất chấp cảnh báo)
-  // Giả sử cắt r đồng/tuần -> đến ngày t tiết kiệm được (r * t / 7).
-  // Để không thủng tại BẤT KỲ ngày nào: (r * t / 7) >= extra(t)  =>  r >= max(extra(t) * 7 / t).
   let compensationStatus                     = "NOT_NEEDED";
   let compensationPlan                                               = null;
 
   if (extras.length > 0) {
     if (extras.some((x) => x.dayIndex === 0)) {
-      compensationStatus = "NO_TIME"; // Đã thủng ngay hôm nay, không còn thời gian để cắt chi
+      compensationStatus = "NO_TIME";
     } else {
       compensationStatus = "AVAILABLE";
       let weeklyCutTarget = 0;
@@ -524,37 +438,20 @@ function runCashflowEngine(
     savingJarPlan,
     compensationStatus,
     compensationPlan,
-    timeline, // cái này dùng để vẽ Recharts
+    timeline,
   };
 }
 
   return { runCashflowEngine };
   })();
 
-  // ----- anomaly.ts -----
   const anomaly = (function () {
-// Đầu vào : UserFinancialProfile + kết quả runCashflowEngine + danh sách giao
-//           dịch chi tiêu (lấy từ JSON OCR theo expenseSchema của Gemini)
-// Đầu ra  : danh sách alerts có mã, mức độ, thông điệp và bằng chứng (evidence)
-//
-// Ba nhóm kiểm tra:
-//   1. DEBT      : nợ dồn cùng lúc, tỷ lệ trả nợ / thu nhập (DSR), tổng nợ còn lại
-//   2. SPENDING  : chi tiêu quá nhịp, danh mục vượt thói quen, giao dịch bất thường
-//   3. CASHFLOW  : tín hiệu lấy từ engine dòng tiền (thủng sẵn, sát ngưỡng...)
-//
-// Mọi con số đều giải thích được. AI chỉ dùng để diễn đạt lại alerts.
-// =============================================================================
 
              
                 
                            
                        
                     
-
-// ----------------------------------------------------------------------------
-// 1. Kiểu dữ liệu giao dịch (khớp với expenseSchema của Gemini)
-// ----------------------------------------------------------------------------
-
                              
              
             
@@ -568,7 +465,6 @@ function runCashflowEngine(
                  
                       
            
-
                            
           
              
@@ -578,8 +474,6 @@ function runCashflowEngine(
                
                   
             
-
-/** JSON thô Gemini trả về theo expenseSchema */
                                  
                        
                          
@@ -589,8 +483,6 @@ function runCashflowEngine(
                                   
                                 
  
-
-/** Giao dịch đã làm sạch, lưu DB và dùng để phân tích */
                                      
               
                                
@@ -600,7 +492,6 @@ function runCashflowEngine(
                                            
                                                                 
  
-
                             
                                         
      
@@ -612,13 +503,7 @@ function runCashflowEngine(
                         
                         
       
-
-// ----------------------------------------------------------------------------
-// 2. Kiểu dữ liệu đầu ra
-// ----------------------------------------------------------------------------
-
                                                      
-
                        
        
               
@@ -643,9 +528,7 @@ function runCashflowEngine(
             
                     
                          
-
                                                                                    
-
                               
                   
                      
@@ -653,7 +536,6 @@ function runCashflowEngine(
                   
                      
  
-
                                         
                
                             
@@ -674,11 +556,6 @@ function runCashflowEngine(
                              
     
  
-
-// ----------------------------------------------------------------------------
-// 3. Cấu hình ngưỡng (chỉnh sau khi có dữ liệu thật)
-// ----------------------------------------------------------------------------
-
                                
        
                             
@@ -691,7 +568,6 @@ function runCashflowEngine(
                                        
                                                                    
                                               
-
              
                                                                              
                                                                                
@@ -709,12 +585,10 @@ function runCashflowEngine(
                                                                         
                                   
                                  
-
               
                                                                                           
                                               
  
-
 const DEFAULT_HEALTH_CONFIG               = {
   dsrWarning: 0.3,
   dsrDanger: 0.4,
@@ -751,10 +625,6 @@ const DEFAULT_HEALTH_CONFIG               = {
 const CREDIT_METHODS                  = ["SPAYLATER", "MOMO_TRA_SAU"];
 const SEVERITY_RANK                           = { INFO: 0, WARNING: 1, DANGER: 2 };
 
-// ----------------------------------------------------------------------------
-// 4. Helpers
-// ----------------------------------------------------------------------------
-
 const vnd = new Intl.NumberFormat("vi-VN");
 const fmt = (n        ) => vnd.format(Math.round(n));
 const pct = (x        ) => `${Math.round(x * 100)}%`;
@@ -784,7 +654,7 @@ function parseISO(iso        )       {
 
 function isValidISODate(iso        )          {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
-  return toISODate(parseISO(iso)) === iso; // loại 2026-02-31...
+  return toISODate(parseISO(iso)) === iso;
 }
 
 function addDaysISO(iso        , n        )         {
@@ -808,14 +678,6 @@ function topBy   (items     , key                  , n        )      {
   return [...items].sort((a, b) => key(b) - key(a)).slice(0, n);
 }
 
-// ----------------------------------------------------------------------------
-// 5. Làm sạch dữ liệu OCR
-// ----------------------------------------------------------------------------
-
-/**
- * Chuyển JSON Gemini -> ExpenseTransaction. Trả lý do nếu không dùng được,
- * để UI hỏi lại người dùng thay vì lưu dữ liệu sai.
- */
 function parseExpenseOcr(
   json                ,
   opts                                             = {}
@@ -830,7 +692,6 @@ function parseExpenseOcr(
   const date = json.transactionDate ?? opts.defaultDate ?? null;
   if (!date) return { ok: false, reason: "MISSING_DATE" };
   if (!isValidISODate(date)) return { ok: false, reason: "INVALID_DATE" };
-  // OCR hay sai năm (bill tháng 12 quét vào tháng 1 bị gắn năm hiện tại) -> hỏi lại
   if (opts.maxDate && date > opts.maxDate) return { ok: false, reason: "FUTURE_DATE" };
 
   return {
@@ -846,7 +707,6 @@ function parseExpenseOcr(
   };
 }
 
-/** Lọc trùng theo transactionId (người dùng quét một bill hai lần). */
 function dedupeTransactions(txs                      )                       {
   const seen = new Set        ();
   const out                       = [];
@@ -861,12 +721,7 @@ function dedupeTransactions(txs                      )                       {
   return out;
 }
 
-// ----------------------------------------------------------------------------
-// 6. Kiểm tra NỢ
-// ----------------------------------------------------------------------------
-
                                      
-
 function severityByThreshold(value        , warn        , danger        )                  {
   if (value >= danger) return "DANGER";
   if (value >= warn) return "WARNING";
@@ -882,7 +737,6 @@ function analyzeDebts(
   cfg              ,
   push      
 ) {
-  // 6.1 DSR (Debt Service Ratio = Tổng trả nợ hàng tháng / Thu nhập tháng)
   let dsr                = null;
   let dsrAfter                = null;
 
@@ -918,7 +772,6 @@ function analyzeDebts(
     }
   }
 
-  // 6.2 Số khoản nợ đang gánh
   const count = activeDebts.length;
   const countSev = severityByThreshold(count, cfg.activeDebtsWarning, cfg.activeDebtsDanger);
   if (countSev) {
@@ -932,7 +785,6 @@ function analyzeDebts(
     });
   }
 
-  // 6.3 Nợ dồn trong cùng một cửa sổ ngày (dựa trên timeline của engine dòng tiền)
                                                                                    
   const debtEvents            = [];
   for (const p of cashflow.timeline) {
@@ -989,7 +841,6 @@ function analyzeDebts(
     }
   }
 
-  // 6.4 Tổng nợ còn lại so với thu nhập
   const remaining = sum(
     activeDebts.map((d) => d.amountPerTerm * (d.remainingTerms ?? d.selectedTerm))
   );
@@ -1012,16 +863,11 @@ function analyzeDebts(
   return { dsr, dsrAfter, remaining };
 }
 
-// ----------------------------------------------------------------------------
-// 7. Kiểm tra CHI TIÊU
-// ----------------------------------------------------------------------------
-
                           
                            
                                      
                                 
  
-
 function analyzeSpending(
   txsRaw                      ,
   asOf      ,
@@ -1048,7 +894,6 @@ function analyzeSpending(
   const cur = spend.filter((t) => t.transactionDate.startsWith(curMonth));
   const spentMTD = sum(cur.map((t) => t.amount));
 
-  // 7.1 Ngân sách linh hoạt và nhịp chi
   let projected                = null;
   let safeDailyLimit                = null;
 
@@ -1099,7 +944,6 @@ function analyzeSpending(
     }
   }
 
-  // 7.2 Danh mục vượt thói quen (so với trung vị các tháng trước của chính người dùng)
   const firstDate = all.length ? all.map((t) => t.transactionDate).sort()[0] : null;
   const byMonthCat = new Map                             ();
   for (const t of spend) {
@@ -1109,7 +953,6 @@ function analyzeSpending(
     cats.set(catOf(t), (cats.get(catOf(t)) ?? 0) + t.amount);
     byMonthCat.set(m, cats);
   }
-  // Tháng đầu tiên có dữ liệu mà người dùng bắt đầu giữa tháng thì chỉ là tháng lẻ -> bỏ
   let historyMonths = [...byMonthCat.keys()].sort().reverse();
   if (firstDate && parseISO(firstDate).getDate() > 3) {
     historyMonths = historyMonths.filter((m) => m !== firstDate.slice(0, 7));
@@ -1135,7 +978,7 @@ function analyzeSpending(
     for (const [category, spentCat] of curByCat) {
       const projCat = (spentCat / dayOfMonth) * daysInMonth;
       const usual = median(historyMonths.map((m) => byMonthCat.get(m)?.get(category) ?? 0));
-      if (usual <= 0) continue; // danh mục mới, chưa có mốc so sánh
+      if (usual <= 0) continue;
       const ratio = projCat / usual;
       if (ratio >= cfg.categoryWarningRatio && projCat - usual >= cfg.minCategoryExcess) {
         findings.push({ category, projected: projCat, usual, ratio });
@@ -1154,7 +997,6 @@ function analyzeSpending(
     }
   }
 
-  // 7.3 Giao dịch bất thường trong N ngày gần nhất
   const windowStart = addDaysISO(asOfISO, -(cfg.anomalyLookbackDays - 1));
   const recent = spend.filter((t) => t.transactionDate >= windowStart);
   const older = spend.filter((t) => t.transactionDate < windowStart);
@@ -1169,12 +1011,11 @@ function analyzeSpending(
       largeHits.push(t);
       continue;
     }
-    // Trung vị + MAD: bền vững hơn trung bình + độ lệch chuẩn khi có giao dịch lớn lẻ
     const sameCat = older.filter((o) => catOf(o) === catOf(t)).map((o) => o.amount);
     if (sameCat.length < cfg.minTxForOutlier || t.amount < cfg.minOutlierAmount) continue;
     const med = median(sameCat);
     const mad = median(sameCat.map((x) => Math.abs(x - med)));
-    const scale = Math.max(1.4826 * mad, 0.25 * med); // tránh MAD = 0 khi giá luôn bằng nhau
+    const scale = Math.max(1.4826 * mad, 0.25 * med);
     const threshold = med + cfg.madK * scale;
     if (t.amount > threshold) outlierHits.push({ tx: t, threshold, usual: med });
   }
@@ -1213,7 +1054,6 @@ function analyzeSpending(
     });
   }
 
-  // 7.4 Một ngày chi quá nhiều so với ngân sách ngày
   if (flexibleBudget > 0) {
     const dailyBudget = flexibleBudget / 30;
     const byDay = new Map                ();
@@ -1239,7 +1079,6 @@ function analyzeSpending(
     }
   }
 
-  // 7.5 Có thể trùng khi quét hai lần (bill không có mã giao dịch)
   const dupMap = new Map                              ();
   for (const t of recent.filter((x) => !x.transactionId)) {
     const key = [t.transactionDate, t.transactionTime ?? "", t.amount, t.paymentMethod ?? "", catOf(t)].join("|");
@@ -1259,12 +1098,6 @@ function analyzeSpending(
     });
   }
 
-  // 7.6 Phụ thuộc chi tiêu qua trả sau (BNPL_RELIANCE)
-  // Chỉ đo: trong số tiền đã chi tháng này, bao nhiêu % là mua bằng ví trả sau
-  // (SPAYLATER, MOMO_TRA_SAU). Cùng một mốc thời gian (từ đầu tháng đến hôm nay).
-  // KHÔNG cộng nợ hàng tháng (monthlyDebt) vào đây: nghĩa vụ trả nợ đã được các
-  // cảnh báo HIGH_DSR, DEBT_CLUSTER, HIGH_TOTAL_DEBT lo, và monthlyDebt là số của cả
-  // tháng nên cộng vào sẽ làm tỷ lệ bị đẩy cao giả tạo ở đầu tháng.
   const creditTx = sum(
     cur.filter((t) => t.paymentMethod && CREDIT_METHODS.includes(t.paymentMethod)).map((t) => t.amount)
   );
@@ -1284,10 +1117,6 @@ function analyzeSpending(
 
   return { spentMonthToDate: spentMTD, projectedMonthSpend: projected, safeDailyLimit };
 }
-
-// ----------------------------------------------------------------------------
-// 8. Tín hiệu từ engine dòng tiền
-// ----------------------------------------------------------------------------
 
 function analyzeCashflowSignals(
   profile                      ,
@@ -1340,10 +1169,6 @@ function analyzeCashflowSignals(
   }
 }
 
-// ----------------------------------------------------------------------------
-// 9. API chính
-// ----------------------------------------------------------------------------
-
                               
                                 
                                                                   
@@ -1352,7 +1177,6 @@ function analyzeCashflowSignals(
               
                                  
  
-
 function analyzeFinancialHealth(input             )                        {
   const cfg               = { ...DEFAULT_HEALTH_CONFIG, ...input.config };
   const { profile, cashflow, transactions, newBnpl } = input;
@@ -1368,9 +1192,6 @@ function analyzeFinancialHealth(input             )                        {
   );
 
   const monthlyIncome = sum(profile.expectedIncomes.map((i) => i.amount));
-  // Lưu ý: profile.fixedExpenses chỉ gồm chi phí cố định tháng (tiền trọ, net, điện nước...),
-  // KHÔNG trừ thêm estimatedDailySpend vào flexibleBudget vì spentMTD bên dưới chính là chi tiêu
-  // sinh hoạt hàng ngày (ăn uống, cà phê, mua sắm...) được đối chiếu trực tiếp với flexibleBudget.
   const monthlyFixed = sum(profile.fixedExpenses.map((e) => e.amount));
   const monthlyDebt = sum(activeDebts.map((d) => d.amountPerTerm));
   const flexibleBudget = monthlyIncome - monthlyFixed - monthlyDebt;

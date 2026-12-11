@@ -1,4 +1,3 @@
-// Trang Thiết lập tài chính: thu nhập, chi cố định + chi sinh hoạt + mức tối thiểu, các khoản trả góp (đọc từ ảnh bằng AI)
 (function (FG) {
   const user = FG.requireAuth({ onboarding: true });
   if (!user) return;
@@ -23,16 +22,15 @@
   let txs = [];
   let goals = [];
   let profile = null;
-  let debts = []; // [{key, id?, platform, item, amount, count, paid, next, source}]
+  let debts = [];
   let removed = [];
-  let fixed = []; // [{key, name, amount, day}]
-  let incomes = []; // nguồn thu khác ngoài nguồn chính: [{key, name, amount, day}]
+  let fixed = [];
+  let incomes = [];
   let keySeq = 0;
   const key = () => 'k' + ++keySeq;
 
   const dayOptions = (sel) => Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}"${i + 1 === sel ? ' selected' : ''}>Ngày ${i + 1}</option>`).join('');
 
-  // ---------- Bước ----------
   function go(n) {
     step = Math.max(0, Math.min(2, n));
     form.querySelectorAll('.ob-step').forEach((s) => (s.hidden = Number(s.dataset.step) !== step));
@@ -48,7 +46,6 @@
     $('obCount').textContent = 'Bước ' + (step + 1) + ' / 3';
     sessionStorage.setItem(STEP_KEY, step);
   }
-  // Thu nhập không bắt buộc: để trống thì dự báo chỉ tính chi tiêu và các kỳ trả góp
   const validStep = () => true;
   $('steps').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
@@ -59,7 +56,6 @@
   });
   $('backBtn').addEventListener('click', () => go(step - 1));
 
-  // ---------- Bước 1: thu nhập ----------
   FG.money.bind($('income'), () => {
     $('incomeErr').textContent = '';
     $('income').removeAttribute('aria-invalid');
@@ -75,7 +71,6 @@
   });
   $('payday').addEventListener('change', renderSummary);
 
-  // Nguồn thu khác (về vào ngày khác trong tháng)
   function renderIncomes() {
     $('incomeCols').hidden = !incomes.length;
     $('incomeList').innerHTML = incomes
@@ -114,7 +109,6 @@
     renderSummary();
   });
 
-  // ---------- Bước 2: chi cố định ----------
   function renderFixed() {
     $('fixedList').innerHTML = fixed.length
       ? fixed
@@ -165,7 +159,6 @@
   FG.money.bind($('living'), renderSummary);
   FG.money.bind($('buffer'), renderSummary);
 
-  // ---------- Bước 3: khoản trả góp ----------
   const countOpts = (n) => Array.from({ length: Math.max(12, n || 0) }, (_, i) => `<option value="${i + 1}"${i + 1 === n ? ' selected' : ''}>${i + 1} kỳ</option>`).join('');
   const paidOpts = (count, paid) => Array.from({ length: count }, (_, i) => `<option value="${i}"${i === paid ? ' selected' : ''}>${i ? i + ' kỳ' : 'Chưa trả'}</option>`).join('');
   const platOpts = (p) => {
@@ -235,7 +228,6 @@
     $('debtList').querySelector(`[data-key="${d.key}"] [data-f=item]`).focus();
   });
 
-  // Đọc ảnh bằng AI
   $('debtDropIc').innerHTML = FG.icon('image', 26);
   let reading = 0;
   FG.dropzone(
@@ -250,7 +242,6 @@
         img = await FG.image.compress(file);
         box.hidden = false;
         box.innerHTML = `<img src="${img.url}" alt="Ảnh vừa tải lên"><span><b>AI đang đọc ảnh…</b>Tìm tên ví, món hàng, số tiền mỗi kỳ và ngày đến hạn.</span><i class="spin" aria-hidden="true"></i>`;
-        // POST /api/ocr/extract (mode "bnpl"): mỗi ảnh là một đơn trả góp
         const x = (await FG.backend.ocrExtract(img.blob, 'bnpl', (file.name || 'image').replace(/\.\w+$/, '') + '.jpg')).data || {};
         if (x.screenType === 'other') throw new Error('Ảnh không phải giỏ hàng, bảng chọn kỳ hạn hay đơn trả góp. Chụp lại hoặc nhập tay.');
         const count = Math.min(36, Math.max(1, Number(x.selectedTerm) || 1));
@@ -281,7 +272,6 @@
     { multiple: true, enabled: () => step === 2, pasteBtn: $('pasteBtn') }
   );
 
-  // ---------- Tóm tắt bên phải ----------
   function collect() {
     const main = { name: $('incomeLabel').value.trim() || 'Thu nhập hàng tháng', amount: FG.money.parse($('income').value), dayOfMonth: Number($('payday').value) };
     return {
@@ -295,7 +285,6 @@
       plan: profile && profile.plan,
     };
   }
-  // Ngày "kỳ tới" có thể bị xóa trống hoặc gõ dở: chỉ tính lịch trả khi là ngày hợp lệ
   const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(FG.date.parse(s));
   const toDebt = (d) => ({
     id: d.id,
@@ -337,7 +326,6 @@
     $('obFc').innerHTML = `<div class="ob-fc-h"><span>30 ngày tới</span>${FG.statusPill(fc.status)}</div><p>${msg}</p><p class="muted">Tính từ số dư khả dụng hôm nay: <span class="num">${num(start)} đ</span>${incomeSum ? '' : ', chưa cộng thu nhập'}.</p>`;
   }
 
-  // ---------- Lưu ----------
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (step < 2) {
@@ -365,7 +353,6 @@
         const data = toDebt(d);
         if (d.id) await FG.debts.update(d.id, data);
         else if (FG.config.USE_MOCK) await FG.debts.add(data);
-        // Khoản mới khi có Backend: POST /api/bnpl/confirm "active" (bản sao trên máy do FG.backend ghi)
         else
           await FG.backend.confirmBnpl(
             {
@@ -392,7 +379,6 @@
     }
   });
 
-  // ---------- Khởi tạo ----------
   async function init() {
     [txs, goals, profile] = await Promise.all([FG.tx.list(), FG.goals.list(), FG.profile.get()]);
     const list = await FG.debts.list();
@@ -400,7 +386,6 @@
     $('incomeLabel').value = profile.onboarded ? profile.incomeLabel || '' : '';
     $('payday').innerHTML = dayOptions(profile.onboarded ? profile.payday : 5);
     fixed = (profile.fixed || []).map((f) => ({ key: key(), id: f.id, name: f.name, amount: f.amount, day: f.day }));
-    // nguồn đầu = nguồn chính (income/payday); các nguồn sau hiện ở "Nguồn thu khác"
     incomes = FG.cashflow
       .incomesOf(profile)
       .slice(profile.income > 0 ? 1 : 0)

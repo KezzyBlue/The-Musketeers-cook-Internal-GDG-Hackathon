@@ -1,12 +1,3 @@
-// Server giả lập 7 API Route của Backend Next.js (BACKEND-CODE-FULL-v2.md) để thử frontend FinGuard qua HTTP thật.
-// Chỉ dùng thư viện có sẵn của Node 20+ (không cần npm install). Chạy: node mock-server/server.mjs [--reset]
-//
-// - Phục vụ luôn frontend: mở http://localhost:3000 thì js/config.js tự đặt USE_MOCK = false, gọi /api ở cùng địa chỉ.
-// - 7 API chạy đúng FG.backendLocal (js/store.js) trong sandbox node:vm, tính bằng engine cashflow.ts + anomaly.ts
-//   (js/engine.js). JSON trả về, mã lỗi 400/404/409 giống Backend thật. Không gọi Gemini: ảnh trả JSON mẫu theo tên tệp.
-// - BACKEND_URL=http://localhost:3001 node mock-server/server.mjs : chuyển tiếp mọi /api/* sang Backend Next.js thật
-//   (reverse proxy, tránh lỗi CORS khi frontend và Backend chạy khác cổng).
-// - Dữ liệu lưu ở mock-server/data.json (không đưa lên git). User demo có sẵn: userId "demo", 90 ngày dữ liệu mẫu.
 import http from 'node:http';
 import vm from 'node:vm';
 import { readFileSync, writeFileSync, existsSync, rmSync, statSync } from 'node:fs';
@@ -15,11 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
-const DATA = process.env.FG_DATA || join(HERE, 'data.json'); // FG_DATA: tệp dữ liệu khác (test-contract.mjs dùng tệp tạm)
+const DATA = process.env.FG_DATA || join(HERE, 'data.json');
 const PORT = Number(process.env.PORT) || 3000;
 const BACKEND_URL = (process.env.BACKEND_URL || '').replace(/\/+$/, '');
 
-// ---------- Lưu trữ: giữ đúng khóa localStorage của bản giả lập trên trình duyệt (fg_users, fg_tx_<id>, ...) ----------
 if (process.argv.includes('--reset') && existsSync(DATA)) rmSync(DATA);
 const db = existsSync(DATA) ? JSON.parse(readFileSync(DATA, 'utf8')) : { kv: {} };
 let saveTimer = null;
@@ -28,12 +18,10 @@ const save = () => {
   saveTimer = setTimeout(() => writeFileSync(DATA, JSON.stringify(db)), 200);
 };
 
-// ---------- Chạy code frontend trong sandbox ----------
 const SCRIPTS = ['js/common.js', 'js/api.js', 'js/cashflow.js', 'js/engine.js', 'js/store.js'].map(
   (f) => new vm.Script(readFileSync(join(ROOT, f), 'utf8'), { filename: f })
 );
 
-// Một bản FG riêng cho mỗi request, đọc/ghi thẳng vào db.kv; "phiên đăng nhập" là user ứng với userId của request
 function frontend(user) {
   let session = user ? { token: 'server', user } : null;
   const localStorage = {
@@ -59,7 +47,6 @@ function frontend(user) {
 const users = () => JSON.parse(db.kv.fg_users || '[]');
 const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, opening: u.opening || {}, onboarded: u.onboarded !== false, guest: false });
 
-// User demo luôn có sẵn (tạo + nạp dữ liệu mẫu 90 ngày lần đầu, giống nút "Dùng tài khoản Demo")
 await frontend(null).auth.loginDemo();
 
 class HttpError extends Error {
@@ -76,9 +63,7 @@ const asUser = (userId) => {
   return frontend(publicUser(u)).backendLocal;
 };
 
-// ---------- 7 API Route ----------
 const routes = {
-  // multipart/form-data { file, mode }: không cần userId (giống Backend)
   'POST /api/ocr/extract': async ({ req, raw }) => {
     const ct = req.headers['content-type'] || '';
     if (!ct.includes('multipart/form-data')) throw new HttpError(400, { error: 'Cần gửi multipart/form-data gồm file và mode.' });
@@ -94,7 +79,6 @@ const routes = {
   'GET /api/dashboard': ({ url }) => asUser(url.searchParams.get('userId')).dashboard({ userId: url.searchParams.get('userId') }),
 };
 
-// ---------- HTTP ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 
 function send(res, status, data) {
@@ -119,7 +103,6 @@ function readBody(req) {
 async function api(req, res, url) {
   const raw = await readBody(req);
   if (BACKEND_URL) {
-    // Reverse proxy sang Backend thật: giữ nguyên method, Content-Type (kể cả boundary multipart) và thân request
     const r = await fetch(BACKEND_URL + url.pathname + url.search, {
       method: req.method,
       headers: req.headers['content-type'] ? { 'content-type': req.headers['content-type'] } : undefined,
@@ -141,7 +124,6 @@ async function api(req, res, url) {
   send(res, 200, await handler({ req, res, url, raw, body }));
 }
 
-// Phục vụ frontend; chặn thư mục ẩn (.git, .claude, ...) và chính thư mục mock-server
 function staticFile(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel.endsWith('/')) rel += 'index.html';
@@ -170,7 +152,6 @@ http
       } else if (url.pathname.startsWith('/api/')) await api(req, res, url);
       else staticFile(req, res, url);
     } catch (e) {
-      // FG.ApiError (từ FG.backendLocal) và HttpError mang sẵn status + thân JSON giống Backend; lỗi khác là 500
       const status = e.status || 500;
       if (status === 500 && !e.data) console.error(e);
       const data = e.data && Object.keys(e.data).length ? e.data : { error: status === 500 ? 'Lỗi máy chủ giả lập: ' + e.message : e.message };

@@ -1,4 +1,3 @@
-// Trang Đăng nhập / Tạo tài khoản. Hàm FG.auth (đăng nhập, đăng ký, đăng xuất, lưu token) nằm trong store.js.
 (function (FG) {
   if (FG.auth.currentUser()) {
     location.replace('index.html');
@@ -7,7 +6,6 @@
   const $ = (id) => document.getElementById(id);
   $('brandMark').innerHTML = FG.icon('shield', 17);
 
-  // ---------- Hiện / ẩn mật khẩu ----------
   document.querySelectorAll('[data-eye]').forEach((b) => {
     b.innerHTML = FG.icon('eye', 18);
     b.addEventListener('click', () => {
@@ -19,7 +17,6 @@
     });
   });
 
-  // ---------- Thẻ Đăng nhập / Tạo tài khoản ----------
   const tabs = [$('tab-login'), $('tab-register')];
   const forms = [$('loginForm'), $('registerForm')];
   function select(i, focusTab) {
@@ -43,7 +40,6 @@
   });
   if (location.hash === '#register') select(1);
 
-  // ---------- Ô tiền 1.000.000 ----------
   const digits = (s) => String(s || '').replace(/\D/g, '');
   document.querySelectorAll('input.money').forEach((inp) =>
     inp.addEventListener('input', () => {
@@ -52,7 +48,6 @@
     })
   );
 
-  // ---------- Kiểm tra từng ô ----------
   const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
   function fieldErr(inp, msg) {
     const lab = inp.closest('.f');
@@ -83,7 +78,6 @@
     const rules = {
       name: (v) => (v.trim().length >= 2 ? '' : 'Nhập họ và tên để FinGuard biết cách gọi bạn'),
       email: (v) => (!v.trim() ? 'Nhập email bạn dùng để đăng nhập' : validEmail(v) ? '' : 'Email chưa đúng dạng, ví dụ ban@email.com'),
-      // phone_number: không bắt buộc; có nhập thì phải là số di động Việt Nam (0xxxxxxxxx hoặc +84xxxxxxxxx)
       phone: (v) => (!v.trim() || /^(\+?84|0)\d{9}$/.test(v.replace(/[\s.-]/g, '')) ? '' : 'Số điện thoại chưa đúng, ví dụ 0912 345 678'),
       password: (v) =>
         !v ? 'Nhập mật khẩu' : register && v.length < 6 ? `Mật khẩu cần ít nhất 6 ký tự, bạn mới nhập ${v.length}` : '',
@@ -173,12 +167,10 @@
   guestBtn.addEventListener('click', () =>
     busy(guestBtn, 'Đang mở tài khoản khách…', async () => {
       const user = await FG.auth.loginGuest();
-      // Lần đầu: vào Thiết lập tài chính; đã dùng trên máy này rồi: vào thẳng Tổng quan
       location.replace(user.onboarded ? 'index.html' : 'onboarding.html');
     })
   );
 
-  // ---------- Ví dụ số dư 30 ngày tới (khớp kịch bản tài khoản demo) ----------
   (function forecastDemo() {
     const START = 3600000, DAILY = 75000, DAYS = 30, VMAX = 5000000;
     const EVENTS = { 7: -350000, 9: -90000, 12: -1400000, 13: 4000000, 22: -250000 };
@@ -193,13 +185,10 @@
       after[d] = v;
     }
     const px = (d) => (d / DAYS) * 100;
-    // Đáy ở khoảng giữa khung để còn chỗ ghi chú ngay dưới điểm thấp nhất
     const py = (val) => 6 + (1 - val / VMAX) * 58;
     const path = (list) => list.map(([d, val], i) => (i ? 'L' : 'M') + (px(d) * 3).toFixed(1) + ' ' + py(val).toFixed(2)).join(' ');
     const line = path(pts);
     $('fcArea').setAttribute('d', line + ' L300 100 L0 100 Z');
-    // Vẽ dần đường số dư bằng cách đổi thuộc tính d mỗi khung hình: trình duyệt luôn vẽ lại, không phụ thuộc
-    // animation clip-path trên <svg> (Chrome không vẽ lại khung đó lúc mới tải cho tới khi đổi cỡ cửa sổ).
     const drawLine = () => {
       if (FG.reduceMotion) return $('fcLine').setAttribute('d', line);
       const t0 = performance.now();
@@ -221,7 +210,6 @@
     place(now, 0, START);
     place(low, LOW, after[LOW]);
     place(pay, PAY, after[PAY]);
-    // Ngày tính từ hôm nay để ví dụ luôn hợp lý
     const day = (n) => { const t = new Date(); t.setDate(t.getDate() + n); return t.getDate() + '/' + (t.getMonth() + 1); };
     const money = (n) => FG.fmt.num(n);
     low.firstChild.textContent = day(LOW) + ' còn';
@@ -232,7 +220,6 @@
     $('fcDemo').setAttribute('aria-label', `Ví dụ số dư 30 ngày tới: hôm nay ${money(START)} đồng, xuống thấp nhất ${money(after[LOW])} đồng ngày ${day(LOW)} khi tiền phòng và MoMo Trả sau cùng đến hạn, rồi tăng lại khi có lương ngày ${day(PAY)}.`);
   })();
 
-  // ---------- Hoa văn tờ tiền ----------
   FG.onLayout(() => {
     const svg = $('noteArt');
     const small = svg.clientWidth < 600;

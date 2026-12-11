@@ -1,4 +1,3 @@
-// Trang Tổng quan: số dư khả dụng + dự báo 30 ngày, lịch trả nợ đa sàn, thống kê tháng, biểu đồ, giao dịch gần đây, ngăn nhập nhanh
 (function (FG) {
   const user = FG.requireAuth();
   if (!user) return;
@@ -24,7 +23,7 @@
   let debts = [];
   let goals = [];
   let fc = null;
-  let remote = null; // USE_MOCK = false: số liệu từ GET /api/dashboard (FG.risk.remote)
+  let remote = null;
   let month = FG.month.current();
   const chart = FG.charts.mount($('chart'), $('tip'));
   const fcChart = FG.charts.forecast($('fcChart'), $('fcTip'));
@@ -32,7 +31,6 @@
   $('outBtn').innerHTML = FG.icon('arrowUp', 17) + 'Ghi khoản chi';
   $('guardCta').innerHTML = `<span class="gc-ic">${FG.icon('shield', 22)}</span><span class="gc-t"><b>Sắp chốt đơn trả góp?</b><span>Chụp giỏ hàng, FinGuard cho biết 60 ngày tới bạn có bị âm tiền không.</span></span><span class="btn btn-ghost">Kiểm tra giỏ hàng BNPL trước khi mua</span>`;
 
-  // ---------- Tờ tiền ----------
   function drawNote() {
     const svg = $('noteArt');
     const mobile = svg.clientWidth < 600;
@@ -71,12 +69,10 @@
       FG.ACCOUNTS.map(
         (a) => `<div class="acc"><dt class="acc-name">${FG.icon(a.icon, 15)}${a.name}</dt><dd class="acc-val num${b[a.id] < 0 ? ' is-negative' : ''}">${signed(b[a.id])}<small>đ</small></dd></div>`
       ).join('');
-    // Tiền để riêng trong hũ: một dòng nhạt dưới số dư, không xếp ngang hàng với các nguồn tiền
     const jar = $('balJar');
     jar.hidden = !reserved;
     jar.innerHTML = reserved ? `Tổng <b class="num">${signed(b.total)} đ</b>, đã để riêng <b class="num">${num(reserved)} đ</b> vào hũ` : '';
 
-    // Dòng dự báo 30 ngày tới
     const sub = $('noteSub');
     if (!fc) {
       sub.innerHTML = `<a href="onboarding.html">Thiết lập thu nhập và chi cố định</a> để xem dự báo 30 ngày tới.`;
@@ -97,9 +93,7 @@
           : `${pill}<span>30 ngày tới thấp nhất còn <strong class="num">${num(low.balance)} đ</strong> vào ngày ${FG.date.short(low.date)}${why ? ', khi ' + FG.esc(why) + ' đến hạn' : ''}.</span>`;
   }
 
-  // ---------- Kế hoạch bù đắp đang chạy ----------
   function renderPlan() {
-    // Không hiện kế hoạch rỗng (bớt 0 đ/ngày) hoặc đã quá hạn
     const p = profile.plan && profile.plan.perDay > 0 && !(profile.plan.until && profile.plan.until < FG.date.today()) ? profile.plan : null;
     const bar = $('planBar');
     bar.hidden = !p;
@@ -114,7 +108,6 @@
     });
   }
 
-  // ---------- Nhắc nợ: kỳ trả góp trong 3 ngày tới / quá hạn, món hoãn đã hết 48 giờ ----------
   async function renderRemind() {
     const today = FG.date.today();
     const dues = FG.cashflow.upcoming(profile, debts, 3).filter((x) => x.kind === 'debt');
@@ -146,7 +139,6 @@
     fire();
   }
 
-  // ---------- Lịch trả nợ sắp đến hạn ----------
   function renderDues() {
     const list = FG.cashflow.upcoming(profile, debts, 30);
     const debtSum = list.filter((x) => x.kind === 'debt').reduce((a, x) => a + x.amount, 0);
@@ -181,14 +173,12 @@
     if (!due) return FG.toast('Khoản này đã trả hết.');
     b.disabled = true;
     try {
-      // Trả một kỳ = khoản chi "Trả nợ / Trả góp" gắn linkedBnplCartId: Backend ghi bnplCartLog và trừ remainingTerms
       const res = await FG.backend.saveExpense(
         { isDeduction: true, amount: due.amount, category: 'Trả nợ / Trả góp', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId: null },
         { linkedBnplCartId: debt.remoteId != null ? debt.remoteId : debt.id, note: `${debt.platform}, ${debt.item} (kỳ ${due.index}/${due.total})`, account: 'ewallet', category: 'installment' }
       );
       const txId = res.expense && res.expense.id;
       await reload(txId);
-      // Hoàn tác chỉ làm được trên máy (Backend chưa có API xóa giao dịch)
       FG.toast(
         `Đã ghi trả ${debt.platform} ${num(due.amount)} đ từ ví điện tử`,
         FG.config.USE_MOCK && {
@@ -206,8 +196,6 @@
     }
   });
 
-  // ---------- Tháng ----------
-  // Ô "Đã thu": khi tháng chưa có khoản thu, nói ngày dự kiến nhận (theo hồ sơ thu nhập) thay vì hiện "0 đ"
   function incomeCell(income) {
     if (income) return `<dd class="num is-income">+${num(income)}<small>đ</small></dd>`;
     const incs = FG.cashflow.incomesOf(profile);
@@ -215,7 +203,6 @@
       const [y, m] = month.split('-').map(Number);
       const last = new Date(y, m, 0).getDate();
       const dated = incs.map((x) => ({ ...x, due: month + '-' + String(Math.min(x.dayOfMonth || 1, last)).padStart(2, '0') })).sort((a, b) => (a.due < b.due ? -1 : 1));
-      // nguồn sắp về gần nhất; đã qua hết thì nhắc nguồn đầu tháng
       const x = dated.find((i) => i.due >= FG.date.today()) || dated[0];
       const due = x.due;
       const what = `<span class="hint">${FG.esc(x.name || 'Thu nhập hàng tháng')}, ${num(x.amount)} đ</span>`;
@@ -241,7 +228,6 @@
     incW.render(FG.calc.byCategory(cur, 'income'), t.income);
   }
 
-  // ---------- Hai biểu đồ tròn: chi và thu theo danh mục (màu lát = màu danh mục) ----------
   const R = 48;
   const CIRC = 2 * Math.PI * R;
   function donutWidget(p, word) {
@@ -252,7 +238,6 @@
     const legend = $(p + 'Legend');
     let data = { cats: [], total: 0 };
 
-    // Rê chuột / chạm vào lát hoặc dòng chú thích: làm nổi lát đó, giữa vòng hiện tỉ lệ và tên
     function focus(i) {
       const c = data.cats[i];
       fig.classList.toggle('has-focus', !!c);
@@ -267,7 +252,7 @@
         val.textContent = num(data.total) + ' đ';
         lbl.textContent = (data.total ? 'đã ' : 'chưa ') + word;
       }
-      val.classList.toggle('is-long', val.textContent.length > 11); // từ 10 triệu trở lên: chữ nhỏ lại cho vừa lòng vòng
+      val.classList.toggle('is-long', val.textContent.length > 11);
     }
 
     function render(cats, total) {
@@ -287,7 +272,6 @@
           ? `Biểu đồ tròn khoản ${word} theo danh mục: ` + cats.map((c) => `${c.cat.name} ${Math.round(c.share * 100)}%`).join(', ')
           : `Chưa có khoản ${word} nào`
       );
-      // Từ 3 danh mục trở lên mới vẽ vòng tròn; ít hơn thì thanh ngang; trống thì chỉ một dòng chữ
       const ring = cats.length >= 3;
       fig.hidden = !ring;
       legend.classList.toggle('is-bars', cats.length > 0 && !ring);
@@ -318,7 +302,6 @@
   const expW = donutWidget('exp', 'chi');
   const incW = donutWidget('inc', 'thu');
 
-  // ---------- Biểu đồ: 30 ngày tới (dự báo) / 30 ngày qua ----------
   let view = 'next';
   function renderChart() {
     const next = view === 'next' && fc;
@@ -364,7 +347,6 @@
     setView(view === 'next' ? 'past' : 'next', true);
   });
 
-  // ---------- Giao dịch gần đây ----------
   function renderRecent(newId) {
     const box = $('recent');
     if (!txs.length) {
@@ -390,7 +372,6 @@
     if (row) location.href = 'record.html?id=' + encodeURIComponent(row.dataset.id);
   });
 
-  // ---------- Điều hướng tháng ----------
   $('prevMonth').addEventListener('click', () => {
     month = FG.month.shift(month, -1);
     renderMonth();
@@ -402,7 +383,6 @@
     }
   });
 
-  // ---------- Ngăn nhập nhanh ----------
   const LAST_KEY = 'fg_last_choice';
   const sheet = $('sheet');
   const form = $('addForm');
@@ -517,7 +497,6 @@
     };
     $('sheetSave').disabled = true;
     try {
-      // Ghi qua đúng API Backend như trang Ghi thu chi: POST /api/transactions/expense | income
       const extra = { note: data.note, account: data.account, category: data.category };
       const res =
         type === 'income'
@@ -549,11 +528,9 @@
     }
   });
 
-  // ---------- Khởi động ----------
   async function reload(newId) {
     await FG.categories.ready;
     [txs, profile, debts, goals] = await Promise.all([FG.tx.list(), FG.profile.get(), FG.debts.list(), FG.goals.list()]);
-    // USE_MOCK = false: số dư, nợ đang trả, dự báo lấy từ GET /api/dashboard; lỗi thì dùng dữ liệu trên máy
     remote = null;
     if (!FG.config.USE_MOCK) {
       try {

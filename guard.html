@@ -38,7 +38,6 @@
 
     <div class="gd-grid">
       <section class="gd-main" aria-label="Ảnh giỏ hàng">
-        <!-- Bước 1: thả ảnh (vùng thả không phải nút; bên trong chỉ có các nút thật, không lồng nhau) -->
         <div id="pickStep">
           <div class="note gd-drop" id="drop">
             <svg class="note-art" id="noteArt" aria-hidden="true"></svg>
@@ -59,7 +58,6 @@
           <p class="err" id="err" aria-live="polite"></p>
         </div>
 
-        <!-- Bước 2: AI đang đọc -->
         <div class="panel gd-read" id="readStep" hidden aria-live="polite">
           <figure class="scan" id="readImg"></figure>
           <div class="gd-read-txt">
@@ -72,7 +70,6 @@
           </div>
         </div>
 
-        <!-- Bước 3: Review Card 1 — kiểm tra lại đơn BNPL (bnplCartSchema) -->
         <form class="panel review" id="review" hidden novalidate aria-labelledby="rvTitle">
           <div class="rv-head">
             <h2 id="rvTitle" tabindex="-1">Kiểm tra lại thông tin</h2>

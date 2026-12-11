@@ -1,4 +1,3 @@
-// Trang Kiểm tra trước khi mua: thả ảnh giỏ hàng -> AI đọc -> thẻ kiểm tra lại (sửa 1 chạm) -> trang Kết quả
 (function (FG) {
   const user = FG.requireAuth();
   if (!user) return;
@@ -6,18 +5,18 @@
 
   const $ = (id) => document.getElementById(id);
   const num = FG.fmt.num;
-  let thumb = null; // ảnh nhỏ (data URL) để hiện lại ở trang Kết quả
+  let thumb = null;
   let source = 'ai';
   let busy = false;
-  let readUrl = null; // ảnh đang hiện ở bước "AI đang đọc"
+  let readUrl = null;
 
   const TERMS = [1, 2, 3, 6, 12];
   const REQUIRED = { totalPayable: 'Tổng phải trả', selectedTerm: 'Số kỳ', amountPerTerm: 'Tiền mỗi kỳ', dueDayOfMonth: 'Hạn trả hàng tháng' };
   const SCREEN = { cart: 'Giỏ hàng', checkout: 'Trang thanh toán', term_selection: 'Bảng chọn kỳ hạn', order_confirmation: 'Đơn đã chốt' };
   let screenType = 'cart';
   let zeroInterest = null;
-  let amountTouched = false; // người dùng đã tự gõ ô "Tiền mỗi kỳ"
-  let autoAmount = null; // số FinGuard tự chia lần gần nhất
+  let amountTouched = false;
+  let autoAmount = null;
 
   $('dropIc').innerHTML = FG.icon('cart', 30);
   $('sampleBtn').innerHTML = FG.icon('image', 17) + 'Giỏ hàng mẫu';
@@ -37,7 +36,6 @@
     $('review').hidden = which !== 'review';
   }
 
-  // ---------- Đọc ảnh: POST /api/ocr/extract (mode "bnpl") ----------
   const toDataURL = (blob) =>
     new Promise((res) => {
       const r = new FileReader();
@@ -81,7 +79,6 @@
   $('drop').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-sample]');
     if (!b) return;
-    // Ảnh mẫu: tên tệp chọn tình huống của bản giả lập (giỏ hàng / đơn đã chốt / ảnh không hợp lệ)
     const blob = await (await fetch(b.dataset.sample.includes('other') ? 'img/og.jpg' : 'img/sample-cart.svg')).blob();
     handle(new File([blob], b.dataset.sample, { type: blob.type || 'image/svg+xml' }));
   });
@@ -96,7 +93,6 @@
     $('pickBtn').focus();
   });
 
-  // ---------- Review Card 1: dữ liệu bnplCartSchema ----------
   function fill(d) {
     screenType = d.screenType || 'cart';
     zeroInterest = d.isZeroInterest == null ? null : !!d.isZeroInterest;
@@ -123,7 +119,6 @@
     if (source === 'ai') $('rvTitle').focus();
   }
 
-  // BnplPlanInput gửi lên POST /api/bnpl/analyze (đúng tên trường của Backend)
   const plan = () => {
     const p = {
       provider: ($('fPlat').querySelector('input:checked') || {}).value || 'OTHER',
@@ -135,13 +130,11 @@
     };
     const price = FG.money.parse($('fPrice').value);
     if (price > 0) p.itemPrice = price;
-    // Đơn đã chốt có thể đã trả vài kỳ: gửi số kỳ còn lại (1..selectedTerm)
     if (screenType === 'order_confirmation' && p.selectedTerm >= 1)
       p.remainingTerms = Math.min(p.selectedTerm, Math.max(1, Math.round(Number($('fRemain').value)) || p.selectedTerm));
     return p;
   };
 
-  // = getBnplReviewState trong README-FRONTEND-v3.md
   function reviewState(p) {
     if (screenType === 'other') return { invalid: true, missing: [], canAnalyze: false };
     const missing = [];
@@ -169,14 +162,12 @@
     $('rvTags').innerHTML =
       (SCREEN[screenType] ? `<span class="tag">${SCREEN[screenType]}</span>` : '') +
       (zeroInterest === true ? `<span class="tag is-good">${FG.icon('check', 13)}0% lãi suất</span>` : zeroInterest === false ? '<span class="tag is-warn">Có lãi / phí chuyển đổi</span>' : '');
-    // Ảnh không hợp lệ: khóa mọi ô, chỉ còn chọn ảnh khác
     $('review').querySelectorAll('.rv-fields input, .rv-fields select').forEach((i) => (i.disabled = st.invalid));
     $('fRemainWrap').hidden = !st.order;
     $('fRemain').max = p.selectedTerm || 1;
     $('goBtn').disabled = !st.canAnalyze;
     $('saveDebtBtn').hidden = !st.order;
     $('saveDebtBtn').disabled = !st.canAnalyze;
-    // Tóm tắt
     if (st.invalid) $('rvSum').textContent = '';
     else if (st.missing.length) $('rvSum').innerHTML = `Điền nốt <b>${st.missing.map((k) => REQUIRED[k]).join(', ')}</b> (ô viền cam) để mở khóa nút phân tích.`;
     else {
@@ -189,8 +180,6 @@
       }.${off > 0.05 ? `<span class="rv-warn">${FG.icon('alert', 14)}${p.selectedTerm} × ${num(p.amountPerTerm)} đ = ${num(p.selectedTerm * p.amountPerTerm)} đ, lệch ${Math.round(off * 100)}% so với tổng phải trả. Kiểm tra lại tiền mỗi kỳ.</span>` : ''}`;
     }
   }
-  // Tổng tiền hoặc số kỳ đổi: ô "tiền mỗi kỳ" trống, hoặc vẫn là số FinGuard tự chia (người dùng chưa gõ tay)
-  // thì chia lại tổng / số kỳ. Không ghi đè số AI đã đọc hay số người dùng tự gõ.
   const suggestAmount = () => {
     const p = plan();
     const cur = FG.money.parse($('fAmount').value);
@@ -218,7 +207,6 @@
     location.href = 'result.html';
   });
 
-  // Đơn đã chốt: POST /api/bnpl/confirm với decision "active"
   $('saveDebtBtn').addEventListener('click', async () => {
     const p = plan();
     if (!reviewState(p).canAnalyze) return;
@@ -235,12 +223,10 @@
     }
   });
 
-  // ---------- Bối cảnh bên phải ----------
   async function renderContext() {
     let [txs, goals, debts, cools, fc] = await Promise.all([FG.tx.list(), FG.goals.list(), FG.debts.list(), FG.cooldowns.list(), FG.risk.forecast(30)]);
     const reserved = FG.calc.reserved(goals);
     let start = FG.calc.available(user, txs, goals);
-    // USE_MOCK = false: số dư, nợ, dự báo, điểm sức khỏe cùng một nguồn GET /api/dashboard để khớp nhau
     let remote = null;
     let note = '';
     if (!FG.config.USE_MOCK) {
@@ -271,7 +257,6 @@
       <div class="ctx-health" id="ctxHealth"></div>
       ${waiting ? `<a class="link ctx-cool" href="goals.html#cool">${FG.icon('clock', 16)}${waiting} món đang chờ 48 giờ</a>` : ''}
       <a class="link" href="onboarding.html">Sửa thu nhập, chi cố định</a>`;
-    // Điểm sức khỏe ví hiện tại (GET /api/dashboard)
     try {
       const { health } = remote || (await FG.backend.dashboard());
       $('ctxHealth').innerHTML = FG.healthBadge(health);
@@ -285,7 +270,6 @@
     const small = svg.clientWidth < 560;
     FG.guilloche(svg, { cx: (w) => (small ? w - 30 : w - 150), cy: (w, h) => (small ? 60 : h * 0.4), scale: small ? 0.55 : 0.85, waveY: (w, h) => h * 0.55, waves: 12 });
   });
-  // Quay lại từ trang Kết quả để sửa thông tin món hàng
   const prev = sessionStorage.getItem('fg_guard_edit') && FG.check.get();
   sessionStorage.removeItem('fg_guard_edit');
   if (prev && prev.plan) {

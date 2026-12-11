@@ -1,7 +1,3 @@
-// Kiểm thử hợp đồng 7 API (đúng đường dẫn, JSON và mã lỗi của BACKEND-CODE-FULL-v2.md).
-//   node mock-server/test-contract.mjs                       -> tự chạy mock-server ở cổng 3999 với dữ liệu tạm
-//   API=http://localhost:3001 USER_ID=1 node mock-server/test-contract.mjs  -> chạy cùng bộ test với Backend thật
-// Tên tệp ảnh chọn tình huống của mock (Backend thật đọc nội dung ảnh, nên các test OCR theo tên tệp chỉ chạy với mock).
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
