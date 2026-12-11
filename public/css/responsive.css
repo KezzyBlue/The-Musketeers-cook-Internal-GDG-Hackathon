@@ -32,11 +32,7 @@
   /* Tổng quan */
   .greet{flex-direction:column;gap:2px;margin-bottom:14px}
   .greet h1{font-size:19px}
-  .hero .note-body{padding:24px 22px 0;min-height:0}
-  .accounts{grid-template-columns:1fr;margin-left:-22px;margin-right:-22px;margin-top:22px}
-  .acc{padding:12px 22px;flex-direction:row;justify-content:space-between;align-items:baseline}
-  .acc + .acc{border-left:0;border-top:1px solid var(--frame)}
-  .acc-val{font-size:24px}
+  .hero .note-body{padding:24px 22px 22px;min-height:0}
   .stats{grid-template-columns:1fr 1fr;grid-auto-flow:row}
   .stat:nth-child(3){grid-column:1 / -1;border-left:0;border-top:1px solid var(--line)}
   .stat{padding:14px 16px}
@@ -68,8 +64,6 @@
   .cm-actions{margin:18px -16px 0;padding:12px 16px 16px}
   .cm-actions .btn{flex:1;min-width:0}
   .cm-actions .btn-danger{flex:none}
-  .accs{grid-template-columns:1fr}
-  .accs .tile > span{flex-direction:row;justify-content:space-between;align-items:center}
   .e-two{grid-template-columns:1fr}
   .e-hint{display:none}
   .e-foot{flex-wrap:wrap}
@@ -222,7 +216,6 @@
   .hero-act{width:100%;justify-content:stretch;flex-wrap:nowrap}
   .hero-act .btn{flex:1;min-width:0;padding:0 8px;font-size:13.5px;gap:6px}
   .fc-sub{font-size:13.5px}
-  .accounts{grid-auto-flow:row}
   .guard-cta{flex-wrap:wrap;padding:14px}
   .guard-cta .btn{width:100%}
   .plan-bar,.remind{flex-wrap:wrap}

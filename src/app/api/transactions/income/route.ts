@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolveUserId } from "@/lib/auth";
+import { patchTransaction, deleteTransaction } from "@/lib/finguard/transactions";
 import { getTodayISO } from "@/lib/finguard/backend-helpers";
 
 export async function POST(req: NextRequest) {
@@ -90,5 +91,30 @@ export async function POST(req: NextRequest) {
       { error: error.message || "Lỗi lưu thu nhập." },
       { status: 500 }
     );
+  }
+}
+
+// PATCH /api/transactions/income?id= : sửa giao dịch, users.balance được bù phần chênh lệch
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = (await req.json()) as Record<string, unknown>;
+    const userId = resolveUserId(req, body.userId as string | undefined);
+    const r = await patchTransaction("income", userId, req.nextUrl.searchParams.get("id"), body);
+    return NextResponse.json(r.body, { status: r.status });
+  } catch (error: unknown) {
+    console.error("Update Income Error:", error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Lỗi sửa thu nhập." }, { status: 500 });
+  }
+}
+
+// DELETE /api/transactions/income?id=&userId= : xóa giao dịch, users.balance được tính lại
+export async function DELETE(req: NextRequest) {
+  try {
+    const userId = resolveUserId(req, req.nextUrl.searchParams.get("userId"));
+    const r = await deleteTransaction("income", userId, req.nextUrl.searchParams.get("id"));
+    return NextResponse.json(r.body, { status: r.status });
+  } catch (error: unknown) {
+    console.error("Delete Income Error:", error);
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Lỗi xóa thu nhập." }, { status: 500 });
   }
 }

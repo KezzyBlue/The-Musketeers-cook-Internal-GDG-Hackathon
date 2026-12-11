@@ -18,28 +18,17 @@
   const state = {
     type: 'expense',
     category: { expense: 'food', income: 'salary' },
-    account: 'cash',
   };
   try {
     const l = JSON.parse(localStorage.getItem(LAST_KEY)) || {};
     if (l.type === 'income' || l.type === 'expense') state.type = l.type;
     if (l.category) Object.assign(state.category, l.category);
-    if (FG.ACCOUNTS.some((a) => a.id === l.account)) state.account = l.account;
   } catch (e) {}
 
   let txs = [];
   let editing = null;
   const digits = (s) => String(s || '').replace(/\D/g, '');
   const amountValue = () => Number(digits(amountInput.value)) || 0;
-
-  // ----- Tài khoản (kèm số dư hiện tại) -----
-  function renderAccounts() {
-    const b = FG.calc.balances(user, txs);
-    $('accRow').innerHTML = FG.ACCOUNTS.map(
-      (a) => `<label class="tile"><input type="radio" name="account" value="${a.id}"${a.id === state.account ? ' checked' : ''}>
-        <span><span class="a-name">${FG.icon(a.icon, 16)}${a.name}</span><span class="a-bal num${b[a.id] < 0 ? ' is-negative' : ''}">Còn ${b[a.id] < 0 ? '−' : ''}${num(Math.abs(b[a.id]))} đ</span></span></label>`
-    ).join('');
-  }
 
   // ----- Danh mục -----
   function renderCategories() {
@@ -205,7 +194,6 @@
     const inc = type === 'income';
     $('amountSign').textContent = inc ? '+' : '−';
     $('amountLabel').textContent = inc ? 'Số tiền thu' : 'Số tiền chi';
-    $('accLegend').textContent = inc ? 'Nhận vào' : 'Trả từ';
     $('note').placeholder = inc ? 'Ví dụ: Lương part-time tháng này' : 'Ví dụ: Cơm trưa với nhóm';
     $('saveBtn').textContent = editing ? 'Lưu thay đổi' : inc ? 'Lưu khoản thu' : 'Lưu khoản chi';
     renderCategories();
@@ -448,7 +436,7 @@
     $('rcTime').value = d.transactionTime || '';
     $('rcRef').value = d.transactionId || '';
     $('rcPayField').hidden = inc;
-    $('rcPay').querySelectorAll('input').forEach((i) => (i.checked = i.value === (d.paymentMethod || FG.accountPayment(state.account))));
+    $('rcPay').querySelectorAll('input').forEach((i) => (i.checked = i.value === (d.paymentMethod || 'OTHER')));
     // Thẻ danh mục 1 chạm: đúng enum của schema.ts, tự chọn danh mục Gemini đoán
     const picked = inc ? d.incomeCategory : d.category;
     const cats = FG.CATEGORIES[rc.mode].filter((c) => !c.custom);
@@ -475,8 +463,8 @@
     $('rcErr').textContent = '';
     try {
       if (rc.mode === 'expense')
-        await FG.backend.saveExpense(j, { linkedBnplCartId: j.category === 'Trả nợ / Trả góp' ? $('rcDebt').value : null, note: j.merchant || '', account: FG.paymentAccount(j.paymentMethod) });
-      else await FG.backend.saveIncome(j, { note: j.sender || '', account: state.account });
+        await FG.backend.saveExpense(j, { linkedBnplCartId: j.category === 'Trả nợ / Trả góp' ? $('rcDebt').value : null, note: j.merchant || '' });
+      else await FG.backend.saveIncome(j, { note: j.sender || '' });
       closeReview();
       FG.toast('Đã ghi nhận thành công');
       await refresh();
@@ -489,7 +477,6 @@
       btn.disabled = false;
     }
   });
-  $('accRow').addEventListener('change', (e) => (state.account = e.target.value));
   $('date').addEventListener('change', renderDateLabel);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !document.querySelector('dialog[open]')) {
@@ -512,7 +499,6 @@
       type: state.type,
       amount,
       category: state.category[state.type],
-      account: state.account,
       date,
       note: $('note').value.trim(),
     };
@@ -526,13 +512,14 @@
         return;
       }
       // Ghi mới đi qua đúng API Backend: POST /api/transactions/expense | income
-      const extra = { note: data.note, account: data.account, category: data.category, linkedBnplCartId: isDebtPay() ? $('debtSel').value : null };
+      // Ghi chú gửi kèm vào merchant / sender để còn trên database
+      const extra = { note: data.note, category: data.category, linkedBnplCartId: isDebtPay() ? $('debtSel').value : null };
       const res =
         state.type === 'income'
-          ? await FG.backend.saveIncome({ isIncome: true, amount, sender: null, incomeCategory: FG.schemaCategory(data.category), transactionDate: date, transactionTime: null, transactionId: null }, extra)
-          : await FG.backend.saveExpense({ isDeduction: true, amount, category: FG.schemaCategory(data.category), paymentMethod: FG.accountPayment(data.account), transactionDate: date, transactionTime: null, transactionId: null }, extra);
-      localStorage.setItem(LAST_KEY, JSON.stringify({ type: state.type, category: state.category, account: state.account }));
-      // Giữ loại, danh mục, tài khoản, ngày để ghi tiếp khoản sau cho nhanh
+          ? await FG.backend.saveIncome({ isIncome: true, amount, sender: data.note || null, incomeCategory: FG.schemaCategory(data.category), transactionDate: date, transactionTime: null, transactionId: null }, extra)
+          : await FG.backend.saveExpense({ isDeduction: true, amount, merchant: data.note || null, category: FG.schemaCategory(data.category), paymentMethod: 'OTHER', transactionDate: date, transactionTime: null, transactionId: null }, extra);
+      localStorage.setItem(LAST_KEY, JSON.stringify({ type: state.type, category: state.category }));
+      // Giữ loại, danh mục, ngày để ghi tiếp khoản sau cho nhanh
       setAmount(0);
       $('note').value = '';
       if (extra.linkedBnplCartId) {
@@ -578,7 +565,6 @@
 
   async function refresh(flashId) {
     txs = await FG.tx.list();
-    renderAccounts();
     renderToday(flashId);
   }
 
@@ -606,7 +592,6 @@
         $('cancelBtn').hidden = false;
         $('cancelBtn').href = 'transactions.html?month=' + t.date.slice(0, 7);
         state.category[t.type] = t.category;
-        state.account = t.account;
         state.type = t.type;
         $('date').value = t.date;
         $('note').value = t.note || '';
@@ -619,7 +604,6 @@
       }
     }
     setType(state.type);
-    renderAccounts();
     renderToday();
     renderDateLabel();
     if (editing) setAmount(editing.amount);

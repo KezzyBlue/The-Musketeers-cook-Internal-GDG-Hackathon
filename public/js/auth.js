@@ -142,11 +142,7 @@
     const f = forms[1];
     formErr(f, '');
     if (!check(f)) return;
-    const opening = {
-      cash: Number(digits(f.elements.cash.value)) || 0,
-      bank: Number(digits(f.elements.bank.value)) || 0,
-      ewallet: Number(digits(f.elements.ewallet.value)) || 0,
-    };
+    const opening = Number(digits(f.elements.balance.value)) || 0;
     busy(f.querySelector('[type=submit]'), 'Đang tạo tài khoản…', async () => {
       try {
         await FG.auth.register({ name: f.elements.name.value.trim(), email: f.elements.email.value.trim(), phone: f.elements.phone.value, password: f.elements.password.value, opening });

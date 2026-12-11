@@ -275,8 +275,8 @@
       return;
     }
     const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-    const rows = [['Ngày', 'Loại', 'Danh mục', 'Tài khoản', 'Ghi chú', 'Số tiền']].concat(
-      list.map((t) => [t.date, t.type === 'income' ? 'Thu' : 'Chi', FG.cat(t.category).name, FG.account(t.account).name, t.note || '', (t.type === 'income' ? '' : '-') + t.amount])
+    const rows = [['Ngày', 'Loại', 'Danh mục', 'Ghi chú', 'Số tiền']].concat(
+      list.map((t) => [t.date, t.type === 'income' ? 'Thu' : 'Chi', FG.cat(t.category).name, t.note || '', (t.type === 'income' ? '' : '-') + t.amount])
     );
     const csv = '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n');
     const a = document.createElement('a');

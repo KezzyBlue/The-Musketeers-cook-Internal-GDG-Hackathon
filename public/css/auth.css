@@ -51,7 +51,6 @@
 .opening summary span{color:var(--faint);font-weight:400}
 .opening .in{padding:0 14px 14px}
 .opening p{margin:0 0 12px;font-size:13px;color:var(--muted)}
-.opening .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .opening .lbl{font-size:12.5px;margin-bottom:6px}
 /* Lối vào bằng tài khoản demo: tách riêng, nói rõ trong đó có gì */
 .demo-box{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
@@ -79,5 +78,4 @@
   .fc-low{transform:translate(-50%,10px)}
   .fc-low b{font-size:20px}
   .fc-axis{margin-top:6px}
-  .opening .grid3{grid-template-columns:1fr}
 }

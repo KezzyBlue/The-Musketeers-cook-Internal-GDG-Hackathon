@@ -102,7 +102,7 @@ export async function extractImageToJson(
   };
 
   const promptMap = {
-    bnpl: `Trích xuất thông tin đơn hàng hoặc lịch trả góp BNPL từ ảnh chụp màn hình. Ngày hôm nay là ${todayISO}. Không tự suy đoán các trường không hiển thị trên ảnh.`,
+    bnpl: `Trích xuất thông tin đơn hàng hoặc lịch trả góp BNPL từ ảnh chụp màn hình. Ngày hôm nay là ${todayISO}. Không tự suy đoán các trường không hiển thị trên ảnh. Tổng phải trả = (tiền gốc mỗi kỳ + phí/lãi mỗi kỳ) × số kỳ = amountPerTerm × selectedTerm; số mỗi kỳ hiển thị đã gồm phí thì không cộng phí lần nữa.`,
     expense: `Trích xuất thông tin giao dịch chi tiêu bị trừ tiền từ ảnh biên lai/biến động số dư. Ngày hôm nay là ${todayISO}. Nếu ảnh chỉ ghi ngày/tháng mà thiếu năm, hãy dùng năm hiện tại của ${todayISO}.`,
     income: `Trích xuất thông tin giao dịch nhận tiền (thu nhập) từ ảnh biến động số dư. Ngày hôm nay là ${todayISO}. Nếu ảnh chỉ ghi ngày/tháng mà thiếu năm, hãy dùng năm hiện tại của ${todayISO}.`,
   };

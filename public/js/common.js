@@ -70,7 +70,6 @@ window.FG = window.FG || {};
     people: '<circle cx="9" cy="8" r="3"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/>',
     paw: '<circle cx="6.5" cy="10.5" r="1.7"/><circle cx="10" cy="6" r="1.7"/><circle cx="14.5" cy="6" r="1.7"/><circle cx="18" cy="10.5" r="1.7"/><path d="M12 12c-3 0-5.5 3.3-5.5 5.6 0 1.5 1.2 2.4 2.7 2.4.9 0 1.7-.5 2.8-.5s1.9.5 2.8.5c1.5 0 2.7-.9 2.7-2.4C17.5 15.3 15 12 12 12z"/>',
     plant: '<path d="M12 21v-9M12 12c0-4 2.5-7 7-7 0 4.5-3 7-7 7zM12 14.5C12 11 9.8 9 6 9c0 3.5 2.2 5.5 6 5.5z"/>',
-    // tài khoản
     cash: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>',
     bank: '<path d="M3 9.5h18L12 4z"/><path d="M5.5 9.5v8M10 9.5v8M14 9.5v8M18.5 9.5v8M3 20.5h18"/>',
     ewallet: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18h2"/>',
@@ -78,7 +77,7 @@ window.FG = window.FG || {};
   FG.icon = (name, size) =>
     `<svg class="ic" width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || P.other}</svg>`;
 
-  // ---------- Danh mục & tài khoản ----------
+  // ---------- Danh mục ----------
   // Tên danh mục = đúng giá trị enum của schema.ts (12 khoản chi, 5 khoản thu) để gửi thẳng lên Backend.
   // id giữ như cũ để giao dịch đã lưu trên máy vẫn hiện đúng.
   FG.CATEGORIES = {
@@ -138,13 +137,6 @@ window.FG = window.FG || {};
   FG.setCustomCategories([]);
   FG.cat = (id) => catIndex[id] || { id, name: 'Khác', icon: 'other', color: '#9A9FA8' };
 
-  FG.ACCOUNTS = [
-    { id: 'cash', name: 'Tiền mặt', icon: 'cash' },
-    { id: 'bank', name: 'Ngân hàng', icon: 'bank' },
-    { id: 'ewallet', name: 'Ví điện tử', icon: 'ewallet' },
-  ];
-  FG.account = (id) => FG.ACCOUNTS.find((a) => a.id === id) || FG.ACCOUNTS[0];
-
   // Danh mục trên máy <-> giá trị "category" / "incomeCategory" của Backend (danh mục tự tạo gửi lên là "Khác")
   FG.schemaCategory = (id) => {
     const c = FG.cat(id);
@@ -166,19 +158,17 @@ window.FG = window.FG || {};
   FG.provider = (code) => (FG.PROVIDERS.find((p) => p.code === code) || FG.PROVIDERS[FG.PROVIDERS.length - 1]).name;
   FG.providerCode = (name) => (FG.PROVIDERS.find((p) => p.name === name || p.code === name) || FG.PROVIDERS[FG.PROVIDERS.length - 1]).code;
 
-  // Nguồn tiền "paymentMethod" của expenseSchema <-> tài khoản trên máy (để tính số dư theo ví)
+  // Giá trị "paymentMethod" của expenseSchema (chỉ để Backend lọc trùng hóa đơn, không tách số dư theo nguồn)
   FG.PAYMENT_METHODS = [
-    { code: 'MOMO', name: 'MoMo', account: 'ewallet' },
-    { code: 'ZALOPAY', name: 'ZaloPay', account: 'ewallet' },
-    { code: 'BANK', name: 'Ngân hàng', account: 'bank' },
-    { code: 'CARD', name: 'Thẻ', account: 'bank' },
-    { code: 'CASH', name: 'Tiền mặt', account: 'cash' },
-    { code: 'SPAYLATER', name: 'SPayLater', account: 'ewallet' },
-    { code: 'MOMO_TRA_SAU', name: 'MoMo Trả sau', account: 'ewallet' },
-    { code: 'OTHER', name: 'Khác', account: 'ewallet' },
+    { code: 'MOMO', name: 'MoMo' },
+    { code: 'ZALOPAY', name: 'ZaloPay' },
+    { code: 'BANK', name: 'Ngân hàng' },
+    { code: 'CARD', name: 'Thẻ' },
+    { code: 'CASH', name: 'Tiền mặt' },
+    { code: 'SPAYLATER', name: 'SPayLater' },
+    { code: 'MOMO_TRA_SAU', name: 'MoMo Trả sau' },
+    { code: 'OTHER', name: 'Khác' },
   ];
-  FG.paymentAccount = (code) => (FG.PAYMENT_METHODS.find((p) => p.code === code) || FG.PAYMENT_METHODS[FG.PAYMENT_METHODS.length - 1]).account;
-  FG.accountPayment = (account) => ({ cash: 'CASH', bank: 'BANK', ewallet: 'MOMO' }[account] || 'OTHER');
   FG.statusPill = (status, text) => {
     const s = (FG.STATUS && FG.STATUS[status]) || { label: status, cls: '' };
     return `<span class="pill ${s.cls}"><i aria-hidden="true"></i>${FG.esc(text || s.label)}</span>`;
@@ -420,7 +410,7 @@ window.FG = window.FG || {};
     const inc = t.type === 'income';
     const mk = opts.mark || FG.esc;
     const name = t.note || c.name;
-    const meta = [mk(c.name), FG.esc(FG.account(t.account).name)];
+    const meta = [mk(c.name)];
     if (opts.date) meta.push(FG.esc(FG.date.label(t.date)));
     const cls = ['row', opts.actions && 'has-actions', opts.link && 'is-link', opts.isNew && 'is-new', opts.editing && 'is-editing']
       .filter(Boolean)

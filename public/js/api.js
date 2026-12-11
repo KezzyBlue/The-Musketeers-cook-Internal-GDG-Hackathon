@@ -7,9 +7,12 @@
 //   POST /api/goals                { userId, name, targetAmount, days }                -> { ok, goal }
 //   POST /api/goals/deposit         { userId, goalId, amount }                          -> { ok, goalId, savedAmount, targetAmount, remainingAmount, isCompleted }
 //   GET  /api/dashboard?userId=     -> { profile, cashflow, health, activeDebts, pending48hList, savingJars }
+//   GET  /api/transactions?userId=  -> { ok, expenses, incomes }
+//   PATCH  /api/transactions/expense|income?id=  { userId, amount, transactionDate, category|incomeCategory, merchant|sender } -> { ok, expense|income }
+//   DELETE /api/transactions/expense|income?id=&userId=  -> { ok, id }   (Backend cộng/trừ lại users.balance)
 // USE_MOCK = true: các luồng tài chính chạy trong trình duyệt (FG.backendLocal, js/store.js).
 // USE_MOCK = false: sau khi Backend lưu thành công, bản sao được ghi vào dữ liệu trên máy (FG.backendLocal.mirror)
-// để các trang chưa có API (Sổ giao dịch, Mục tiêu, Tổng quan) cập nhật ngay.
+// để các trang đọc dữ liệu trên máy (Mục tiêu, nhắc nợ) cập nhật ngay.
 window.FG = window.FG || {};
 (function (FG) {
   // Lỗi có mã HTTP và thân JSON của Backend: err.status (400, 404, 409, 500), err.data ({ ok:false, reason } | { error })
@@ -129,6 +132,9 @@ window.FG = window.FG || {};
       await local().mirror.deposit(goalId, res);
       return res;
     },
+    transactions: () => request('GET', '/api/transactions?userId=' + encodeURIComponent(userId())),
+    updateTransaction: (type, id, patch) => request('PATCH', `/api/transactions/${type}?id=${encodeURIComponent(id)}`, { userId: userId(), ...patch }),
+    deleteTransaction: (type, id) => request('DELETE', `/api/transactions/${type}?` + new URLSearchParams({ id, userId: userId() })),
     async dashboard() {
       if (!remote()) return local().dashboard({ userId: userId() });
       const data = await request('GET', '/api/dashboard?userId=' + encodeURIComponent(userId()));

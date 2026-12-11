@@ -61,20 +61,21 @@
   }
 
   function renderBalance() {
-    const b = FG.calc.balances(user, txs);
+    const me = FG.auth.currentUser();
     const reserved = FG.calc.reserved(goals);
-    const avail = remote ? remote.start : b.total - reserved;
+    // Tài khoản thật: users.balance (GET /api/dashboard); Demo/Khách: số dư đầu + giao dịch trên máy, trừ tiền trong hũ
+    const avail = remote ? remote.start : FG.calc.available(me, txs, goals);
     countTo($('balTotal'), shownBal, avail, shownBal ? 600 : 1100);
     shownBal = avail;
     $('balance').classList.toggle('is-negative', avail < 0);
-    $('accounts').innerHTML =
-      FG.ACCOUNTS.map(
-        (a) => `<div class="acc"><dt class="acc-name">${FG.icon(a.icon, 15)}${a.name}</dt><dd class="acc-val num${b[a.id] < 0 ? ' is-negative' : ''}">${signed(b[a.id])}<small>đ</small></dd></div>`
-      ).join('');
-    // Tiền để riêng trong hũ: một dòng nhạt dưới số dư, không xếp ngang hàng với các nguồn tiền
+    // Tiền để riêng trong hũ: một dòng nhạt dưới số dư
     const jar = $('balJar');
     jar.hidden = !reserved;
-    jar.innerHTML = reserved ? `Tổng <b class="num">${signed(b.total)} đ</b>, đã để riêng <b class="num">${num(reserved)} đ</b> vào hũ` : '';
+    jar.innerHTML = !reserved
+      ? ''
+      : me.serverAuth
+        ? `Trong đó <b class="num">${num(reserved)} đ</b> đã để riêng vào hũ`
+        : `Tổng <b class="num">${signed(FG.calc.balance(me, txs))} đ</b>, đã để riêng <b class="num">${num(reserved)} đ</b> vào hũ`;
 
     // Dòng dự báo 30 ngày tới
     const sub = $('noteSub');
@@ -165,7 +166,7 @@
             const when = x.overdue ? 'Quá hạn' : days === 0 ? 'Hôm nay' : days === 1 ? 'Ngày mai' : 'Còn ' + days + ' ngày';
             return `<li class="due${x.overdue ? ' is-over' : ''}${x.kind === 'fixed' ? ' is-fixed' : ''}">
               <span class="due-d"><b class="num">${d.getDate()}</b>th ${d.getMonth() + 1}</span>
-              <span class="due-m"><b>${FG.esc(x.label)}</b><span>${x.kind === 'debt' ? FG.esc(x.item || '') + ', kỳ ' + x.index + '/' + x.total : 'Chi cố định'}. ${when}</span></span>
+              <span class="due-m"><b>${FG.esc(x.label)}</b><span>${x.kind === 'debt' ? (x.item ? `<em class="due-item">${FG.esc(x.item)}</em>, ` : '') + 'kỳ ' + x.index + '/' + x.total : 'Chi cố định'}. ${when}</span></span>
               <span class="due-a num">${num(x.amount)}</span>
               ${x.kind === 'debt' ? `<button class="btn btn-ghost due-pay" type="button" data-pay="${FG.esc(x.debtId)}" aria-label="Đánh dấu đã trả ${FG.esc(x.label)} kỳ ${x.index}">Đánh dấu đã trả</button>` : '<span class="due-pay" aria-hidden="true"></span>'}
             </li>`;
@@ -182,15 +183,16 @@
     b.disabled = true;
     try {
       // Trả một kỳ = khoản chi "Trả nợ / Trả góp" gắn linkedBnplCartId: Backend ghi bnplCartLog và trừ remainingTerms
+      const note = `${debt.platform}, ${debt.item} (kỳ ${due.index}/${due.total})`;
       const res = await FG.backend.saveExpense(
-        { isDeduction: true, amount: due.amount, category: 'Trả nợ / Trả góp', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId: null },
-        { linkedBnplCartId: debt.remoteId != null ? debt.remoteId : debt.id, note: `${debt.platform}, ${debt.item} (kỳ ${due.index}/${due.total})`, account: 'ewallet', category: 'installment' }
+        { isDeduction: true, amount: due.amount, merchant: note, category: 'Trả nợ / Trả góp', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId: null },
+        { linkedBnplCartId: debt.remoteId != null ? debt.remoteId : debt.id, note, category: 'installment' }
       );
       const txId = res.expense && res.expense.id;
       await reload(txId);
       // Hoàn tác chỉ làm được trên máy (Backend chưa có API xóa giao dịch)
       FG.toast(
-        `Đã ghi trả ${debt.platform} ${num(due.amount)} đ từ ví điện tử`,
+        `Đã ghi trả ${debt.platform} ${num(due.amount)} đ`,
         !FG.backend.isRemote() && {
           label: 'Hoàn tác',
           fn: async () => {
@@ -410,9 +412,6 @@
   let lastFocus = null;
   $('sheetClose').innerHTML = FG.icon('x', 18);
   $('pad').querySelector('[data-k=del]').innerHTML = FG.icon('backspace', 22);
-  $('sheetAccs').innerHTML = FG.ACCOUNTS.map(
-    (a) => `<label class="chip"><input type="radio" name="acc" value="${a.id}"><span>${a.name}</span></label>`
-  ).join('');
 
   const last = () => {
     try {
@@ -433,7 +432,6 @@
       .map((c) => `<label class="chip"><input type="radio" name="cat" value="${FG.esc(c.id)}"${c.id === sel ? ' checked' : ''}><span><span style="color:${c.color};display:flex">${FG.icon(c.icon, 15)}</span>${FG.esc(c.name)}</span></label>`)
       .join('');
     sheet.dataset.type = type;
-    $('sheetAccLegend').textContent = type === 'expense' ? 'Trả từ tài khoản' : 'Nhận vào tài khoản';
     $('sheetSave').textContent = type === 'expense' ? 'Lưu khoản chi' : 'Lưu khoản thu';
   }
   function setAmt(raw) {
@@ -447,8 +445,6 @@
     form.reset();
     const l = last();
     if (l.type === 'income') form.elements.type.value = 'income';
-    const acc = form.querySelector(`input[name=acc][value="${l.account || 'cash'}"]`) || form.querySelector('input[name=acc]');
-    acc.checked = true;
     const t = FG.date.today();
     $('sheetDay').innerHTML = [0, -1, -2]
       .map((n) => FG.date.addDays(t, n))
@@ -511,23 +507,23 @@
       type,
       amount: v,
       category: form.elements.cat.value,
-      account: form.elements.acc.value,
       date: $('sheetDay').value,
       note: $('sheetNote').value.trim(),
     };
     $('sheetSave').disabled = true;
     try {
       // Ghi qua đúng API Backend như trang Ghi thu chi: POST /api/transactions/expense | income
-      const extra = { note: data.note, account: data.account, category: data.category };
+      // Ghi chú gửi kèm vào merchant / sender để còn trên database
+      const extra = { note: data.note, category: data.category };
       const res =
         type === 'income'
-          ? await FG.backend.saveIncome({ isIncome: true, amount: v, sender: null, incomeCategory: FG.schemaCategory(data.category), transactionDate: data.date, transactionTime: null, transactionId: null }, extra)
-          : await FG.backend.saveExpense({ isDeduction: true, amount: v, category: FG.schemaCategory(data.category), paymentMethod: FG.accountPayment(data.account), transactionDate: data.date, transactionTime: null, transactionId: null }, extra);
+          ? await FG.backend.saveIncome({ isIncome: true, amount: v, sender: data.note || null, incomeCategory: FG.schemaCategory(data.category), transactionDate: data.date, transactionTime: null, transactionId: null }, extra)
+          : await FG.backend.saveExpense({ isDeduction: true, amount: v, merchant: data.note || null, category: FG.schemaCategory(data.category), paymentMethod: 'OTHER', transactionDate: data.date, transactionTime: null, transactionId: null }, extra);
       const t = res.expense || res.income || {};
       const l = last();
       localStorage.setItem(
         LAST_KEY,
-        JSON.stringify({ type, category: Object.assign({ expense: 'food', income: 'salary' }, l.category, { [type]: data.category }), account: data.account })
+        JSON.stringify({ type, category: Object.assign({ expense: 'food', income: 'salary' }, l.category, { [type]: data.category }) })
       );
       closeSheet();
       month = FG.month.current();
@@ -573,6 +569,48 @@
     setView(view);
     renderRecent(newId);
   }
+  // ---------- Nhắc để riêng tiền vào hũ: mỗi tài khoản 1 lần mỗi ngày (giờ Việt Nam) ----------
+  function jarPrompt() {
+    const key = 'fg_jar_pop_' + user.id;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const due = goals.filter((g) => g.perDay > 0 && g.saved < g.target && !g.isClosed && g.status !== 'done');
+    if (!due.length || localStorage.getItem(key) === today || document.querySelector('dialog[open]')) return;
+    localStorage.setItem(key, today);
+    const part = (g) => Math.min(g.perDay, g.target - g.saved); // không nạp quá mục tiêu
+    const total = due.reduce((a, g) => a + part(g), 0);
+    const one = due.length === 1;
+    const back = document.activeElement;
+    const d = document.createElement('dialog');
+    d.className = 'modal';
+    d.setAttribute('aria-labelledby', 'jarPopT');
+    d.innerHTML = `<form method="dialog">
+      <h2 id="jarPopT">Hôm nay để riêng ${num(total)} đ vào ${one ? 'hũ ' + FG.esc(due[0].name) : due.length + ' hũ'}?</h2>
+      ${one
+        ? `<p>Đã có ${num(due[0].saved)} / ${num(due[0].target)} đ. Tiền để riêng không tính vào số dư khả dụng.</p>`
+        : `<ul class="jar-pop">${due.map((g) => `<li><span>${FG.esc(g.name)}</span><b class="num">${num(part(g))} đ</b></li>`).join('')}</ul>`}
+      <div class="modal-actions">
+        <button value="later" class="btn btn-ghost">Để sau</button>
+        <button value="ok" class="btn btn-primary">Để riêng</button>
+      </div>
+    </form>`;
+    document.body.appendChild(d);
+    d.addEventListener('close', async () => {
+      d.remove();
+      if (back && back.focus) back.focus();
+      if (d.returnValue !== 'ok') return;
+      try {
+        for (const g of due) await FG.backend.depositGoal(g.id, part(g));
+        await reload();
+        FG.toast(`Đã để riêng ${num(total)} đ vào ${one ? 'hũ ' + due[0].name : due.length + ' hũ'}`);
+      } catch (err) {
+        await reload();
+        FG.toast('Chưa để riêng được: ' + err.message);
+      }
+    });
+    d.showModal();
+    d.querySelector('[value=ok]').focus();
+  }
+
   FG.onLayout(drawNote);
   reload().then(() => {
     const flash = sessionStorage.getItem('fg_flash');
@@ -580,5 +618,6 @@
       sessionStorage.removeItem('fg_flash');
       FG.toast(flash);
     }
+    jarPrompt();
   });
 })(window.FG);

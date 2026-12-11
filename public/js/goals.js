@@ -18,7 +18,7 @@
     const saved = FG.calc.reserved(goals);
     const avoided = cools.filter((c) => c.status === 'dropped').reduce((a, c) => a + (c.total || 0), 0);
     const waiting = cools.filter((c) => c.status === 'waiting').length;
-    const avail = FG.calc.available(user, txs, goals);
+    const avail = FG.calc.available(FG.auth.currentUser(), txs, goals); // tài khoản thật: users.balance vừa tải
     $('glSum').innerHTML = `
       <div><dt>Đã tránh mua bốc đồng</dt><dd class="num is-income">${num(avoided)}<small>đ</small></dd></div>
       <div><dt>Đang để trong hũ</dt><dd class="num">${num(saved)}<small>đ</small></dd></div>
@@ -123,7 +123,7 @@
       const buyButton = e.target.closest('[data-buy]');
       const yes = await FG.confirm({
         title: `Mua ${g.name}?`,
-        body: `FinGuard ghi một khoản chi <b>${num(g.saved)} đ</b> (Mua sắm, ví điện tử) và đóng hũ này.`,
+        body: `FinGuard ghi một khoản chi <b>${num(g.saved)} đ</b> (Mua sắm) và đóng hũ này.`,
         ok: 'Ghi khoản chi',
       });
       if (!yes) return;
@@ -132,8 +132,8 @@
       try {
         const transactionId = 'JAR-' + String(g.remoteId != null ? g.remoteId : g.id);
         await FG.backend.saveExpense(
-          { isDeduction: true, amount: g.saved, category: 'Mua sắm', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId },
-          { note: g.name + ' (mua thẳng từ hũ)', account: 'ewallet', category: 'shopping' }
+          { isDeduction: true, amount: g.saved, merchant: g.name + ' (mua thẳng từ hũ)', category: 'Mua sắm', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId },
+          { note: g.name + ' (mua thẳng từ hũ)', category: 'shopping' }
         );
         expenseRecorded = true;
       } catch (err) {

@@ -17,7 +17,7 @@ export const bnplCartSchema: Schema = {
     },
     itemName: {
       type: Type.STRING,
-      description: "Tên sản phẩm chính trong đơn hàng",
+      description: "Tên ngắn gọn của sản phẩm, tối đa 40 ký tự, bỏ size/màu/mô tả quảng cáo/hashtag/tên shop",
       nullable: true,
     },
     itemPrice: {
@@ -27,7 +27,8 @@ export const bnplCartSchema: Schema = {
     },
     totalPayable: {
       type: Type.INTEGER,
-      description: "Giá trị gốc / tổng thanh toán của đơn hàng (VNĐ)",
+      description:
+        "Tổng số tiền phải trả cho cả gói trả góp (VNĐ) = amountPerTerm × selectedTerm, đã gồm phí/lãi. KHÔNG phải giá gốc sản phẩm (giá gốc là itemPrice). Ảnh không ghi tổng thì null.",
       nullable: true,
     },
     selectedTerm: {
@@ -37,7 +38,14 @@ export const bnplCartSchema: Schema = {
     },
     amountPerTerm: {
       type: Type.INTEGER,
-      description: "Số tiền phải trả mỗi kỳ đúng như hiển thị (VNĐ). Không tự chia.",
+      description:
+        "Số tiền mỗi kỳ đúng như màn hình hiển thị (VNĐ). Không tự chia, không cộng thêm phí (SPayLater hiển thị số mỗi kỳ đã gồm phí, vd \"72.542đ × 2 kỳ, Gồm 4.042đ phí / kỳ\" thì amountPerTerm = 72542).",
+      nullable: true,
+    },
+    feePerTerm: {
+      type: Type.INTEGER,
+      description:
+        "Phụ phí / lãi mỗi kỳ (VNĐ) nếu ảnh ghi rõ, vd \"Gồm 4.042đ phí / kỳ\" thì 4042. Đây là phần đã nằm trong amountPerTerm, không phải tiền cộng thêm. null nếu 0% lãi / miễn phí hoặc ảnh không ghi.",
       nullable: true,
     },
     dueDayOfMonth: {

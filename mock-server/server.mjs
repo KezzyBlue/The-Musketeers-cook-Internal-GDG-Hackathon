@@ -56,7 +56,7 @@ function frontend(user) {
 }
 
 const users = () => JSON.parse(db.kv.fg_users || '[]');
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, opening: u.opening || {}, onboarded: u.onboarded !== false, guest: false });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, opening: u.opening || 0, onboarded: u.onboarded !== false, guest: false });
 
 // User demo luôn có sẵn (tạo + nạp dữ liệu mẫu 90 ngày lần đầu, giống nút "Dùng tài khoản Demo")
 await frontend(null).auth.loginDemo();
@@ -84,7 +84,7 @@ const routes = {
         email: body.email,
         phone: body.phone_number,
         password: body.password,
-        opening: body.opening || {},
+        opening: Number(body.balance) || 0,
       });
       return { ok: true, user: { ...user, balance: Number(body.balance) || 0 } };
     } catch (error) {
@@ -94,10 +94,9 @@ const routes = {
   },
   'POST /api/auth/login': async ({ body }) => {
     try {
-      const user = await frontend(null).auth.login({ email: body.email, password: body.password });
-      const opening = user.opening || {};
-      const balance = ['cash', 'bank', 'ewallet'].reduce((sum, key) => sum + (Number(opening[key]) || 0), 0);
-      return { ok: true, user: { ...user, balance } };
+      const app = frontend(null);
+      const user = await app.auth.login({ email: body.email, password: body.password });
+      return { ok: true, user: { ...user, balance: app.calc.opening(user) } };
     } catch (error) {
       throw new HttpError(401, { error: error.message || 'Email hoặc mật khẩu không đúng.' });
     }
@@ -135,6 +134,11 @@ const routes = {
   'POST /api/transactions/income': ({ body }) => asUser(body.userId).saveIncome(body, {}),
   'POST /api/goals/deposit': ({ body }) => asUser(body.userId).deposit(body),
   'GET /api/dashboard': ({ url }) => asUser(url.searchParams.get('userId')).dashboard({ userId: url.searchParams.get('userId') }),
+  'GET /api/transactions': ({ url }) => asUser(url.searchParams.get('userId')).transactions({ userId: url.searchParams.get('userId') }),
+  'PATCH /api/transactions/expense': ({ url, body }) => asUser(body.userId).updateTransaction('expense', { ...body, id: url.searchParams.get('id') }),
+  'PATCH /api/transactions/income': ({ url, body }) => asUser(body.userId).updateTransaction('income', { ...body, id: url.searchParams.get('id') }),
+  'DELETE /api/transactions/expense': ({ url }) => asUser(url.searchParams.get('userId')).deleteTransaction('expense', url.searchParams.get('id')),
+  'DELETE /api/transactions/income': ({ url }) => asUser(url.searchParams.get('userId')).deleteTransaction('income', url.searchParams.get('id')),
 };
 
 // ---------- HTTP ----------
@@ -212,7 +216,7 @@ http
     const url = new URL(req.url, 'http://localhost');
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
     try {
       if (req.method === 'OPTIONS') {
         res.writeHead(204);

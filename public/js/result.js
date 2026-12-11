@@ -43,7 +43,7 @@
     const tone = health.severity === 'DANGER' || cf.status === 'DANGER' ? 'danger' : health.severity === 'WARNING' ? 'warning' : 'safe';
     $('verdict').className = 'verdict ' + FG.STATUS[tone].cls;
     const label = { safe: 'Ví an toàn', warning: 'Cần cân nhắc', danger: 'Rủi ro thủng ví' }[tone];
-    $('vdTop').innerHTML = `${FG.statusPill(tone, label)}<span>${FG.esc(name)}, ${FG.esc(FG.provider(plan.provider))} ${plan.selectedTerm} × ${num(plan.amountPerTerm)} đ</span>`;
+    $('vdTop').innerHTML = `${FG.statusPill(tone, label)}<span class="vd-item"><b>${FG.esc(name)}</b><span>, ${FG.esc(FG.provider(plan.provider))} ${plan.selectedTerm} × ${num(plan.amountPerTerm)} đ</span></span>`;
     const fd = cf.firstDeficit;
     if (fd) {
       $('vdTitle').textContent = `Nếu chốt đơn này, ngày ${short(fd.date)} ví thiếu`;
