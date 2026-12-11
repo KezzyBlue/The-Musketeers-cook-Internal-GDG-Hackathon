@@ -40,7 +40,18 @@ window.FG = window.FG || {};
     if (!res.ok) throw new ApiError(res.status, data);
     return data;
   }
-  FG.api = { request };
+  // Đường dẫn 7 API: điền trong FG.config.API_PATHS (js/config.js); để "" thì dùng mặc định dưới đây
+  const DEFAULT_PATHS = {
+    ocrExtract: '/api/ocr/extract',
+    bnplAnalyze: '/api/bnpl/analyze',
+    bnplConfirm: '/api/bnpl/confirm',
+    expense: '/api/transactions/expense',
+    income: '/api/transactions/income',
+    goalDeposit: '/api/goals/deposit',
+    dashboard: '/api/dashboard',
+  };
+  const path = (k) => ((FG.config && FG.config.API_PATHS) || {})[k] || DEFAULT_PATHS[k];
+  FG.api = { request, path };
 
   const local = () => FG.backendLocal;
   const remote = () => !FG.config.USE_MOCK;
@@ -55,16 +66,16 @@ window.FG = window.FG || {};
       const fd = new FormData();
       fd.append('file', file, name || file.name || 'image.jpg');
       fd.append('mode', mode);
-      return request('POST', '/api/ocr/extract', fd);
+      return request('POST', path('ocrExtract'), fd);
     },
     analyzeBnpl(newBnpl, savingDays) {
       const body = { userId: userId(), newBnpl, savingDays };
-      return remote() ? request('POST', '/api/bnpl/analyze', body) : local().analyze(body);
+      return remote() ? request('POST', path('bnplAnalyze'), body) : local().analyze(body);
     },
     async confirmBnpl(plan, decision, savingJarOptions) {
       const body = { userId: userId(), plan, decision, savingJarOptions };
       if (!remote()) return local().confirm(body);
-      const res = await request('POST', '/api/bnpl/confirm', body);
+      const res = await request('POST', path('bnplConfirm'), body);
       await local().mirror.confirm(body, res);
       return res;
     },
@@ -74,14 +85,14 @@ window.FG = window.FG || {};
       const body = { userId: userId(), ocrJson };
       if (extra.linkedBnplCartId != null && extra.linkedBnplCartId !== '') body.linkedBnplCartId = extra.linkedBnplCartId;
       if (!remote()) return local().saveExpense(body, extra);
-      const res = await request('POST', '/api/transactions/expense', body);
+      const res = await request('POST', path('expense'), body);
       await local().mirror.expense(body, res, extra);
       return res;
     },
     async saveIncome(incomeJson, extra) {
       const body = { userId: userId(), incomeJson };
       if (!remote()) return local().saveIncome(body, extra || {});
-      const res = await request('POST', '/api/transactions/income', body);
+      const res = await request('POST', path('income'), body);
       await local().mirror.income(body, res, extra || {});
       return res;
     },
@@ -89,12 +100,12 @@ window.FG = window.FG || {};
     async depositGoal(goalId, amount) {
       const rid = remote() ? local().remoteGoalId(goalId) : null;
       if (rid == null) return local().deposit({ userId: userId(), goalId, amount });
-      const res = await request('POST', '/api/goals/deposit', { userId: userId(), goalId: rid, amount });
+      const res = await request('POST', path('goalDeposit'), { userId: userId(), goalId: rid, amount });
       await local().mirror.deposit(goalId, res);
       return res;
     },
     dashboard() {
-      return remote() ? request('GET', '/api/dashboard?userId=' + encodeURIComponent(userId())) : local().dashboard({ userId: userId() });
+      return remote() ? request('GET', path('dashboard') + '?userId=' + encodeURIComponent(userId())) : local().dashboard({ userId: userId() });
     },
   };
 })(window.FG);

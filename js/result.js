@@ -237,7 +237,7 @@
         // Món vừa hết 48 giờ: chạy lại đồng hồ cho chính món đó, không tạo bản sao
         await FG.cooldowns.restart(chk.cooldownId);
         // Báo Backend; gọi thẳng route vì FG.backend.confirmBnpl sẽ ghi thêm một bản sao món chờ trên máy
-        if (!FG.config.USE_MOCK) await FG.api.request('POST', '/api/bnpl/confirm', { userId: FG.backend.userId(), plan, decision: 'pending_48h' });
+        if (!FG.config.USE_MOCK) await FG.api.request('POST', FG.api.path('bnplConfirm'), { userId: FG.backend.userId(), plan, decision: 'pending_48h' });
       } else {
         const opts =
           decision === 'saving_jar'

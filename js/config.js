@@ -14,8 +14,21 @@
 //   ?mock=1                      -> bỏ ghi đè, quay lại tự chọn
 window.FG = window.FG || {};
 (function () {
-  // Địa chỉ Backend cố định khi frontend và Backend nằm ở 2 domain khác nhau ('' = tự chọn như trên)
-  const API_BASE_URL = '';
+  // ================= PHẦN BACKEND ĐIỀN =================
+  // Địa chỉ Backend, vd. "https://finguard.vercel.app". Để "" = tự chọn như trên.
+  const API_BASE_URL = "";
+
+  // Đường dẫn 7 API (README-FRONTEND-v3.md, mục 1.1). Để "" = dùng đường dẫn mặc định ghi bên cạnh.
+  const API_PATHS = {
+    ocrExtract: "", //   POST /api/ocr/extract           FormData { file, mode }
+    bnplAnalyze: "", //  POST /api/bnpl/analyze          { userId, newBnpl, savingDays? }
+    bnplConfirm: "", //  POST /api/bnpl/confirm          { userId, plan, decision, savingJarOptions? }
+    expense: "", //      POST /api/transactions/expense  { userId, ocrJson, linkedBnplCartId? }
+    income: "", //       POST /api/transactions/income   { userId, incomeJson }
+    goalDeposit: "", //  POST /api/goals/deposit         { userId, goalId, amount }
+    dashboard: "", //    GET  /api/dashboard?userId=
+  };
+  // ====================================================
 
   const q = new URLSearchParams(location.search);
   const store = {
@@ -47,6 +60,7 @@ window.FG = window.FG || {};
 
   FG.config = {
     API_BASE_URL: base,
+    API_PATHS,
     HAS_BACKEND: !!base,
     USE_MOCK: !base || !(user && user.remote),
   };
