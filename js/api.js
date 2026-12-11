@@ -6,6 +6,7 @@
 //   POST /api/transactions/income   { userId, incomeJson }                              -> { ok, income }  | 400 | 409
 //   POST /api/goals/deposit         { userId, goalId, amount }                          -> { ok, goalId, savedAmount, targetAmount, remainingAmount, isCompleted }
 //   GET  /api/dashboard?userId=     -> { profile, cashflow, health, activeDebts, pending48hList, savingJars }
+// Đăng nhập: POST /api/auth/register | /api/auth/login | /api/auth/logout (gọi từ FG.auth, js/store.js).
 // USE_MOCK = true: cùng 7 hàm chạy trong trình duyệt (FG.backendLocal, js/store.js), cùng cấu trúc JSON, cùng mã lỗi.
 // USE_MOCK = false: sau khi Backend lưu thành công, bản sao được ghi vào dữ liệu trên máy (FG.backendLocal.mirror)
 // để các trang chưa có API (Sổ giao dịch, Mục tiêu, Tổng quan) cập nhật ngay.
@@ -43,7 +44,8 @@ window.FG = window.FG || {};
 
   const local = () => FG.backendLocal;
   const remote = () => !FG.config.USE_MOCK;
-  const userId = () => (remote() ? FG.config.USER_ID : (FG.auth.currentUser() || {}).id);
+  // Tài khoản Backend: id là users.id trên Supabase; tài khoản trên máy: id cục bộ
+  const userId = () => (FG.auth.currentUser() || {}).id;
 
   FG.backend = {
     userId,

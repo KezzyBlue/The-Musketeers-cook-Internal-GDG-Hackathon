@@ -1,19 +1,21 @@
-// Cấu hình nối Backend cho frontend FinGuard. Đổi 2 dòng API_BASE_URL + USER_ID là cắm được Backend thật.
+// Cấu hình nối Backend cho frontend FinGuard.
 //
-// - USE_MOCK = true : không cần server. 7 API chạy ngay trong trình duyệt (js/store.js -> FG.backendLocal) bằng đúng
-//   engine cashflow.ts + anomaly.ts của Backend (js/engine.js), trả JSON cùng cấu trúc với Backend thật.
-// - USE_MOCK = false: gọi thẳng 7 API Route của Backend Next.js: API_BASE_URL + '/api/...', gửi kèm USER_ID.
+// - Có Backend (API_BASE_URL khác rỗng): đăng ký / đăng nhập qua /api/auth/*, tài khoản đó gọi 7 API Route của
+//   Backend Next.js (API_BASE_URL + '/api/...') với userId của chính nó.
+// - Không có Backend, hoặc tài khoản demo / khách: 7 API chạy ngay trong trình duyệt (js/store.js -> FG.backendLocal)
+//   bằng đúng engine cashflow.ts + anomaly.ts của Backend (js/engine.js), trả JSON cùng cấu trúc với Backend thật.
 //
+// Backend được chọn tự động:
+//   - localhost:3000 (`next dev` hoặc mock-server) và *.vercel.app (app Next.js đã deploy) -> Backend cùng địa chỉ
+//   - Live Server, GitHub Pages, mở file trực tiếp                                          -> giả lập
 // Ghi đè nhanh không cần sửa code (lưu lại trong localStorage cho các lần mở sau):
-//   ?api=http://localhost:3001&userId=1   -> dùng Backend thật ở địa chỉ đó với user id 1
-//   ?api=same                              -> Backend cùng địa chỉ với trang (vd. mock-server làm proxy)
-//   ?mock=1                                -> quay lại chế độ giả lập, xóa ghi đè
+//   ?api=http://localhost:3001   -> dùng Backend ở địa chỉ đó
+//   ?api=same                    -> Backend cùng địa chỉ với trang
+//   ?mock=1                      -> bỏ ghi đè, quay lại tự chọn
 window.FG = window.FG || {};
 (function () {
-  // ======== 2 DÒNG CẦN ĐỔI KHI CẮM BACKEND THẬT ========
-  const API_BASE_URL = ''; // vd. 'https://finguard-backend.vercel.app' ('' = tự chọn theo cách mở trang)
-  const USER_ID = 'demo'; // id của user demo trong bảng users trên Supabase
-  // =====================================================
+  // Địa chỉ Backend cố định khi frontend và Backend nằm ở 2 domain khác nhau ('' = tự chọn như trên)
+  const API_BASE_URL = '';
 
   const q = new URLSearchParams(location.search);
   const store = {
@@ -30,17 +32,22 @@ window.FG = window.FG || {};
       } catch (e) {}
     },
   };
-  if (q.get('mock') === '1') ['fg_api_base', 'fg_user_id'].forEach((k) => store.set(k, null));
+  if (q.get('mock') === '1') store.set('fg_api_base', null);
   if (q.get('api')) store.set('fg_api_base', q.get('api') === 'same' ? location.origin : q.get('api').replace(/\/+$/, ''));
-  if (q.get('userId')) store.set('fg_user_id', q.get('userId'));
 
-  // Mở qua mock-server (node mock-server/server.mjs -> http://localhost:3000): gọi API thật của server đó
-  const viaMockServer = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port === '3000';
-  const base = store.get('fg_api_base') || API_BASE_URL || (viaMockServer ? location.origin : '');
+  const sameOrigin =
+    (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.port === '3000') || /\.vercel\.app$/.test(location.hostname);
+  const base = store.get('fg_api_base') || API_BASE_URL || (sameOrigin ? location.origin : '');
+
+  // Chỉ tài khoản đăng nhập qua Backend (user.remote) mới gọi API thật; demo / khách / tài khoản trên máy luôn giả lập
+  let user = null;
+  try {
+    user = (JSON.parse(store.get('fg_session')) || {}).user || null;
+  } catch (e) {}
 
   FG.config = {
     API_BASE_URL: base,
-    USE_MOCK: !base,
-    USER_ID: store.get('fg_user_id') || USER_ID,
+    HAS_BACKEND: !!base,
+    USE_MOCK: !base || !(user && user.remote),
   };
 })();

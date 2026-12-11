@@ -1,7 +1,8 @@
 // Lớp dữ liệu trên máy (localStorage): tài khoản, giao dịch, hồ sơ tài chính, khoản trả góp, hũ, hàng chờ 48 giờ.
 // - 7 luồng có API trên Backend (OCR, phân tích/chốt BNPL, ghi chi/thu, nạp hũ, Dashboard) đi qua FG.backend (js/api.js).
 //   Ở chế độ giả lập, FG.backendLocal (cuối file này) chạy đúng 7 API đó tại máy bằng engine của Backend (js/engine.js).
-// - Các màn hình Backend chưa có API (đăng nhập, Thiết lập tài chính, danh mục tự tạo, sửa/xóa giao dịch, hũ tự tạo,
+// - Đăng ký / đăng nhập / đăng xuất đi qua /api/auth/* khi có Backend (FG.config.HAS_BACKEND); demo và khách luôn trên máy.
+// - Các màn hình Backend chưa có API (Thiết lập tài chính, danh mục tự tạo, sửa/xóa giao dịch, hũ tự tạo,
 //   hàng chờ 48 giờ) luôn đọc/ghi trên máy, nên bật USE_MOCK = false vẫn không gặp lỗi 404.
 // - Số dư = số dư đầu kỳ + tổng giao dịch theo ví (tiền mặt, ngân hàng, ví điện tử); tiền trong hũ không tính là khả dụng.
 window.FG = window.FG || {};
@@ -45,7 +46,7 @@ window.FG = window.FG || {};
     return 'plain:' + text;
   }
 
-  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone_number: u.phone_number || null, opening: u.opening || {}, onboarded: u.onboarded !== false, guest: !!u.guest });
+  const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone_number: u.phone_number || null, opening: u.opening || {}, onboarded: u.onboarded !== false, guest: !!u.guest, remote: !!u.remote });
   const setSessionUser = (patch) => {
     const s = read(K.session, null);
     if (!s) return;
@@ -57,6 +58,20 @@ window.FG = window.FG || {};
   const DEMO_EMAIL = 'demo@finguard.vn';
   const DEMO_PASSWORD = 'demo1234';
 
+  // Tài khoản Backend: giữ một bản trên máy (remote: true) để các trang đọc phiên như cũ.
+  // Backend đặt cookie phiên; userId gửi kèm mỗi API là users.id trên Supabase.
+  // Địa chỉ không có /api/auth/* (mock-server chưa nối Backend, hosting tĩnh): dùng tài khoản trên máy
+  const noAuthRoute = (e) => e && (e.status === 404 || e.status === 405);
+  function saveRemoteUser(row, extra) {
+    const users = read(K.users, []);
+    const id = String(row.id);
+    const old = users.find((u) => u.id === id) || {};
+    const user = Object.assign({ opening: {}, createdAt: new Date().toISOString() }, old, { id, name: row.name, email: row.email, remote: true }, extra);
+    write(K.users, users.filter((u) => u.id !== id).concat(user));
+    write(K.session, { token: 'cookie', user: publicUser(user) });
+    return publicUser(user);
+  }
+
   FG.auth = {
     currentUser() {
       const s = read(K.session, null);
@@ -65,6 +80,21 @@ window.FG = window.FG || {};
 
     async register({ name, email, phone, password, opening }) {
       email = email.trim().toLowerCase();
+      const phoneNumber = String(phone || '').replace(/[\s.-]/g, '') || null;
+      if (FG.config.HAS_BACKEND) {
+        const o = opening || {};
+        try {
+          const res = await FG.api.request('POST', '/api/auth/register', {
+            name: name.trim(),
+            email,
+            password,
+            balance: (o.cash || 0) + (o.bank || 0) + (o.ewallet || 0),
+          });
+          return saveRemoteUser(res.user, { phone_number: phoneNumber, opening: o, onboarded: false });
+        } catch (e) {
+          if (!noAuthRoute(e)) throw e;
+        }
+      }
       const users = read(K.users, []);
       if (users.some((u) => u.email === email)) {
         throw new Error('Email này đã có tài khoản. Hãy đăng nhập.');
@@ -73,7 +103,7 @@ window.FG = window.FG || {};
         id: newId(),
         name: name.trim(),
         email,
-        phone_number: String(phone || '').replace(/[\s.-]/g, '') || null,
+        phone_number: phoneNumber,
         passHash: await hash(password),
         opening: opening || {},
         onboarded: false,
@@ -89,6 +119,16 @@ window.FG = window.FG || {};
       email = email.trim().toLowerCase();
       // Tài khoản demo: gõ đúng email/mật khẩu demo thì luôn mở được (tự tạo + nạp dữ liệu 90 ngày nếu máy chưa có)
       if (email === DEMO_EMAIL && password === DEMO_PASSWORD) return FG.auth.loginDemo();
+      if (FG.config.HAS_BACKEND) {
+        try {
+          const res = await FG.api.request('POST', '/api/auth/login', { email, password });
+          const known = read(K.users, []).some((u) => u.id === String(res.user.id));
+          // Đăng nhập trên máy mới: tài khoản đã có trên Backend nên không bắt Thiết lập tài chính lại
+          return saveRemoteUser(res.user, known ? {} : { onboarded: true });
+        } catch (e) {
+          if (!noAuthRoute(e)) throw e;
+        }
+      }
       const users = read(K.users, []);
       const user = users.find((u) => u.email === email);
       if (!user || user.passHash !== (await hash(password))) {
@@ -135,8 +175,14 @@ window.FG = window.FG || {};
     },
 
     logout() {
-      localStorage.removeItem(K.session);
-      location.replace('auth.html');
+      const done = () => {
+        localStorage.removeItem(K.session);
+        location.replace('auth.html');
+      };
+      const u = FG.auth.currentUser();
+      // Tài khoản Backend: xóa cookie phiên trên server; lỗi mạng vẫn đăng xuất trên máy
+      if (u && u.remote && FG.config.HAS_BACKEND) FG.api.request('POST', '/api/auth/logout').then(done, done);
+      else done();
     },
   };
 
