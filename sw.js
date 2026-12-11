@@ -1,4 +1,7 @@
-const VERSION = 'fg-v5';
+// Service worker của FinGuard: cho cài lên màn hình chính và mở được khi mất mạng.
+// Có mạng thì luôn lấy bản mới nhất (mạng trước, bộ nhớ đệm sau), nên cập nhật code không bị kẹt bản cũ.
+// Đổi VERSION khi thêm hoặc bớt tệp trong SHELL.
+const VERSION = 'fg-v6';
 const SHELL = [
   './',
   'index.html', 'auth.html', 'onboarding.html', 'record.html', 'transactions.html', 'goals.html', 'guard.html', 'result.html',
@@ -22,6 +25,7 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Bấm vào thông báo nhắc nợ: mở lại app (hoặc tab đang mở)
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
@@ -38,6 +42,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
+  // Google Fonts: dùng bản đã lưu cho nhanh, tải lại ngầm để cập nhật
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(
       caches.open(FONTS).then(async (c) => {
@@ -49,6 +54,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // Chỉ xử lý tệp của chính trang web; API và trang khác đi thẳng ra mạng
   if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
 
   e.respondWith(

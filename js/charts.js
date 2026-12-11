@@ -1,5 +1,7 @@
+// Biểu đồ số dư (SVG tự vẽ, không cần thư viện): đường số dư cuối ngày, ghi chú ngày thu lớn nhất và chi lớn nhất.
 window.FG = window.FG || {};
 (function (FG) {
+  // Làm tròn lên bước "đẹp": 1, 2, 2.5, 5, 10 × 10^k
   function niceStep(x) {
     if (x <= 0) return 1;
     const p = Math.pow(10, Math.floor(Math.log10(x)));
@@ -27,11 +29,13 @@ window.FG = window.FG || {};
     for (let v = y0; v <= y1 + 1; v += step)
       g += `<line class="grid-l" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${pad.l - 10}" y="${y(v) + 4}" text-anchor="end">${v ? FG.fmt.short(v) : '0'}</text>`;
     if (y0 < 0) g += `<line class="zero" x1="${pad.l}" x2="${W - pad.r}" y1="${y(0)}" y2="${y(0)}"/>`;
+    // nhãn trục x mỗi 7 ngày, tính lùi từ hôm nay
     for (let i = n - 1; i >= 0; i -= 7) {
       const anchor = i === n - 1 ? 'end' : i < 3 ? 'start' : 'middle';
       g += `<text class="ax" x="${x(i)}" y="${H - 6}" text-anchor="${anchor}">${i === n - 1 ? 'Hôm nay' : FG.date.short(series[i].date)}</text>`;
     }
 
+    // đường cong mượt
     const pts = bal.map((v, i) => [x(i), y(v)]);
     let d = `M${pts[0][0]} ${pts[0][1]}`;
     for (let i = 1; i < n; i++) {
@@ -43,6 +47,7 @@ window.FG = window.FG || {};
     const base = H - pad.b;
     const area = `${d} L${pts[n - 1][0]} ${base} L${pts[0][0]} ${base}Z`;
 
+    // ghi chú: ngày thu nhiều nhất và ngày chi nhiều nhất
     const ann = (i, label, col) => {
       const px = x(i);
       const py = y(bal[i]);
@@ -54,6 +59,7 @@ window.FG = window.FG || {};
     const iOut = maxBy('expense');
     let notes = '';
     if (iIn >= 0) notes += ann(iIn, 'Thu +' + FG.fmt.short(series[iIn].income), '#7FC8A9');
+    // tránh hai ghi chú đè lên nhau
     if (iOut >= 0 && (iIn < 0 || Math.abs(x(iOut) - x(iIn)) > 120)) notes += ann(iOut, 'Chi −' + FG.fmt.short(series[iOut].expense), 'var(--accent)');
 
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -92,6 +98,9 @@ window.FG = window.FG || {};
     };
   }
 
+  // ---------- Biểu đồ dự báo: một hoặc hai đường số dư tương lai, vùng "dưới mức tối thiểu", điểm âm tiền ----------
+  // opts: lines: [{series, cls: 'fc-main'|'fc-base', label}], buffer, mark: {date, label, cls?} hoặc mảng nhiều mốc,
+  //       tip(i): HTML tùy biến cho khung chú thích ngày thứ i (mặc định: số dư + các khoản thu/chi trong ngày)
   function renderForecast(svg, tip, o) {
     const W = svg.clientWidth || 600;
     const H = svg.clientHeight || 260;
@@ -114,6 +123,7 @@ window.FG = window.FG || {};
     let g = '';
     for (let v = y0; v <= y1 + 1; v += step)
       g += `<line class="grid-l" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${pad.l - 10}" y="${y(v) + 4}" text-anchor="end">${v ? FG.fmt.short(v) : '0'}</text>`;
+    // vùng dưới mức tối thiểu (từ mức tối thiểu xuống đáy trục)
     if (o.buffer) g += `<rect class="fc-zone" x="${pad.l}" y="${y(o.buffer)}" width="${W - pad.l - pad.r}" height="${base - y(o.buffer)}"/><line class="fc-buf" x1="${pad.l}" x2="${W - pad.r}" y1="${y(o.buffer)}" y2="${y(o.buffer)}"/><text class="ax fc-buf-t" x="${W - pad.r}" y="${y(o.buffer) < pad.t + 18 ? y(o.buffer) + 14 : y(o.buffer) - 6}" text-anchor="end">Mức tối thiểu ${FG.fmt.short(o.buffer)}</text>`;
     if (y0 < 0) g += `<line class="zero" x1="${pad.l}" x2="${W - pad.r}" y1="${y(0)}" y2="${y(0)}"/>`;
     const every = n > 40 ? 10 : 7;
@@ -121,6 +131,7 @@ window.FG = window.FG || {};
       const anchor = i === 0 ? 'start' : i > n - 4 ? 'end' : 'middle';
       g += `<text class="ax" x="${x(i)}" y="${H - 6}" text-anchor="${anchor}">${i === 0 ? 'Hôm nay' : FG.date.short(main[i].date)}</text>`;
     }
+    // đường bậc thang mềm: số dư đổi theo ngày
     const path = (s) => {
       let d = `M${x(0)} ${y(s[0].balance)}`;
       for (let i = 1; i < s.length; i++) {
@@ -143,7 +154,7 @@ window.FG = window.FG || {};
       const px = x(i);
       const py = y(m[i].balance);
       const right = px > W * 0.62;
-      const ty = k ? base - 8 : pad.t - 12;
+      const ty = k ? base - 8 : pad.t - 12; // mốc thứ hai ghi nhãn ở chân biểu đồ để không đè mốc đầu
       mark += `<g class="${mk.cls || ''}"><line class="ann-line" x1="${px}" x2="${px}" y1="${pad.t - 6}" y2="${base}"/><circle class="fc-dot" cx="${px}" cy="${py}" r="5.5"/><text class="ann fc-ann" x="${right ? px - 8 : px + 8}" y="${ty}" text-anchor="${right ? 'end' : 'start'}">${FG.esc(mk.label)}</text></g>`;
     });
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -191,6 +202,7 @@ window.FG = window.FG || {};
     };
   }
 
+  // Màn hình cảm ứng không có pointerleave: chạm ra ngoài biểu đồ thì ẩn khung chú thích
   function hideOnOutside(svg, tip) {
     document.addEventListener('pointerdown', (e) => {
       if (svg.contains(e.target) || tip.contains(e.target)) return;
@@ -219,6 +231,7 @@ window.FG = window.FG || {};
         },
       };
     },
+    // svg: phần tử <svg class="chart">, tip: khung chú thích; tự vẽ lại khi đổi cỡ
     mount(svg, tip) {
       let series = null;
       let w = 0;

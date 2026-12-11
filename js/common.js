@@ -1,5 +1,7 @@
+// Tiện ích dùng chung: icon, danh mục, định dạng tiền/ngày, dòng sổ, hoa văn tờ tiền, khung điều hướng, toast, hộp xác nhận.
 window.FG = window.FG || {};
 (function (FG) {
+  // ---------- Icon (nét 24px) ----------
   const P = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -32,6 +34,7 @@ window.FG = window.FG || {};
     installment: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6.5 14.5h3M12.5 14.5h1.5"/>',
     pause: '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
     cart: '<path d="M3 4h2.5l2.2 11h10.6L20.5 7H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+    // danh mục
     food: '<path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17.5 21V3c-2.2 1-3.5 3.6-3.5 7.5V13h3.5"/>',
     transport: '<rect x="4" y="3.5" width="16" height="13" rx="2.5"/><path d="M4 10.5h16M8 16.5V20M16 16.5V20M8 13.5h.01M16 13.5h.01"/>',
     shopping: '<path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
@@ -46,6 +49,7 @@ window.FG = window.FG || {};
     freelance: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 20h20"/>',
     gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8.5h14V12M12 8v12.5M12 8C10.5 4 7 4 7 6s2.5 2 5 2zm0 0c1.5-4 5-4 5-2s-2.5 2-5 2z"/>',
     interest: '<path d="M18.5 5.5 5.5 18.5"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
+    // biểu tượng cho danh mục tự tạo
     car: '<path d="M5.5 12 7.2 7.3A2 2 0 0 1 9.1 6h5.8a2 2 0 0 1 1.9 1.3L18.5 12"/><rect x="3.5" y="12" width="17" height="5.5" rx="1.6"/><path d="M6.5 17.5V20M17.5 17.5V20M7.5 14.8h.01M16.5 14.8h.01"/>',
     bike: '<circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M5.5 16.5 9 10h6l3.5 6.5M15 10l-1.5-3.5H16M9 10l3 6.5h1.5"/>',
     plane: '<path d="M10.5 4.5c0-1 .7-1.5 1.5-1.5s1.5.5 1.5 1.5V10l7 4v2l-7-2v4l2 1.5V21L12 20l-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4z"/>',
@@ -73,6 +77,9 @@ window.FG = window.FG || {};
   FG.icon = (name, size) =>
     `<svg class="ic" width="${size || 20}" height="${size || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || P.other}</svg>`;
 
+  // ---------- Danh mục ----------
+  // Tên danh mục = đúng giá trị enum của schema.ts (12 khoản chi, 5 khoản thu) để gửi thẳng lên Backend.
+  // id giữ như cũ để giao dịch đã lưu trên máy vẫn hiện đúng.
   FG.CATEGORIES = {
     expense: [
       { id: 'food', name: 'Ăn uống', icon: 'food', color: '#F2707F' },
@@ -96,10 +103,12 @@ window.FG = window.FG || {};
       { id: 'other-income', name: 'Khác', icon: 'other', color: '#9A9FA8' },
     ],
   };
+  // Danh mục của bản cũ: không còn trong danh sách chọn, chỉ để giao dịch cũ hiện đúng tên
   const LEGACY = [
     { id: 'freelance', name: 'Lương / Làm thêm', icon: 'freelance', color: '#6FA2DD', type: 'income' },
     { id: 'interest', name: 'Khác', icon: 'interest', color: '#9F82FA', type: 'income' },
   ];
+  // Biểu tượng và màu cho danh mục tự tạo (trang Ghi thu chi)
   FG.CAT_ICONS = ['cart', 'food', 'coffee', 'milktea', 'burger', 'cake', 'shopping', 'shirt',
     'lipstick', 'car', 'bike', 'transport', 'parking', 'plane', 'suitcase', 'housing',
     'bills', 'wifi', 'ewallet', 'wrench', 'education', 'book', 'health', 'dumbbell',
@@ -107,8 +116,10 @@ window.FG = window.FG || {};
     'salary', 'freelance', 'interest', 'bank'];
   FG.CAT_COLORS = ['#F2707F', '#F59A4F', '#F2C94C', '#E0A93E', '#A3CB5E', '#4FC493', '#3EC3D6', '#6FA2DD',
     '#6F8FF0', '#9F82FA', '#B88BE6', '#F57DB2', '#E8653F', '#EE5A5A', '#3DD674', '#9A9FA8'];
+  // Bảng màu cũ (nhạt) -> bảng màu mới (đậm hơn): danh mục tự tạo đã lưu màu cũ vẫn hiện màu mới
   const OLD_COLORS = { '#F08A97': '#F2707F', '#8FB3D9': '#6FA2DD', '#C9A7E8': '#B88BE6', '#D9C7A8': '#D6A56E', '#E9E2D6': '#E6D6B8', '#9FD3D0': '#5CCBC4', '#E8B4A0': '#EE9A7C', '#B8CF8E': '#A3CB5E', '#E0BE74': '#EDB548', '#7FC8A9': '#4FC493', '#E9C46A': '#F2C94C', '#F49AC2': '#F57DB2', '#A78BFA': '#9F82FA', '#F4A261': '#F59A4F', '#E6C47E': '#E0A93E', '#5CC8D6': '#3EC3D6', '#7B9CF0': '#6F8FF0', '#E76F51': '#E8653F', '#EF6B6B': '#EE5A5A', '#4ADE80': '#3DD674' };
 
+  // Danh sách chọn = danh mục chuẩn + danh mục tự tạo (đứng trước "Khác"). Danh mục đã xóa vẫn tra được tên.
   const BUILTIN = { expense: FG.CATEGORIES.expense.slice(), income: FG.CATEGORIES.income.slice() };
   let catIndex = {};
   FG.customCategories = [];
@@ -117,6 +128,7 @@ window.FG = window.FG || {};
     ['expense', 'income'].forEach((type) => {
       const base = BUILTIN[type];
       const mine = FG.customCategories.filter((c) => c.type === type && !c.hidden);
+      // danh mục tự tạo chen trước "Khác"
       FG.CATEGORIES[type].splice(0, Infinity, ...base.slice(0, -1), ...mine, base[base.length - 1]);
     });
     catIndex = {};
@@ -125,19 +137,14 @@ window.FG = window.FG || {};
   FG.setCustomCategories([]);
   FG.cat = (id) => catIndex[id] || { id, name: 'Khác', icon: 'other', color: '#9A9FA8' };
 
-  FG.ACCOUNTS = [
-    { id: 'cash', name: 'Tiền mặt', icon: 'cash' },
-    { id: 'bank', name: 'Ngân hàng', icon: 'bank' },
-    { id: 'ewallet', name: 'Ví điện tử', icon: 'ewallet' },
-  ];
-  FG.account = (id) => FG.ACCOUNTS.find((a) => a.id === id) || FG.ACCOUNTS[0];
-
+  // Danh mục trên máy <-> giá trị "category" / "incomeCategory" của Backend (danh mục tự tạo gửi lên là "Khác")
   FG.schemaCategory = (id) => {
     const c = FG.cat(id);
     return c.custom ? 'Khác' : c.name;
   };
   FG.catIdBySchema = (type, name) => (BUILTIN[type].find((c) => c.name === name) || BUILTIN[type][BUILTIN[type].length - 1]).id;
 
+  // Ví mua trước trả sau: mã enum "provider" của bnplCartSchema <-> tên hiển thị
   FG.PROVIDERS = [
     { code: 'SPAYLATER', name: 'SPayLater' },
     { code: 'MOMO_TRA_SAU', name: 'MoMo Trả sau' },
@@ -151,23 +158,12 @@ window.FG = window.FG || {};
   FG.provider = (code) => (FG.PROVIDERS.find((p) => p.code === code) || FG.PROVIDERS[FG.PROVIDERS.length - 1]).name;
   FG.providerCode = (name) => (FG.PROVIDERS.find((p) => p.name === name || p.code === name) || FG.PROVIDERS[FG.PROVIDERS.length - 1]).code;
 
-  FG.PAYMENT_METHODS = [
-    { code: 'MOMO', name: 'MoMo', account: 'ewallet' },
-    { code: 'ZALOPAY', name: 'ZaloPay', account: 'ewallet' },
-    { code: 'BANK', name: 'Ngân hàng', account: 'bank' },
-    { code: 'CARD', name: 'Thẻ', account: 'bank' },
-    { code: 'CASH', name: 'Tiền mặt', account: 'cash' },
-    { code: 'SPAYLATER', name: 'SPayLater', account: 'ewallet' },
-    { code: 'MOMO_TRA_SAU', name: 'MoMo Trả sau', account: 'ewallet' },
-    { code: 'OTHER', name: 'Khác', account: 'ewallet' },
-  ];
-  FG.paymentAccount = (code) => (FG.PAYMENT_METHODS.find((p) => p.code === code) || FG.PAYMENT_METHODS[FG.PAYMENT_METHODS.length - 1]).account;
-  FG.accountPayment = (account) => ({ cash: 'CASH', bank: 'BANK', ewallet: 'MOMO' }[account] || 'OTHER');
   FG.statusPill = (status, text) => {
     const s = (FG.STATUS && FG.STATUS[status]) || { label: status, cls: '' };
     return `<span class="pill ${s.cls}"><i aria-hidden="true"></i>${FG.esc(text || s.label)}</span>`;
   };
 
+  // Mức độ của anomaly.ts (health.severity) -> nhãn, màu; điểm sức khỏe ví health.healthScore / 100
   FG.SEVERITY = {
     OK: { label: 'Ví an toàn', cls: 'is-safe' },
     INFO: { label: 'Ví an toàn', cls: 'is-safe' },
@@ -179,6 +175,7 @@ window.FG = window.FG || {};
     return `<div class="health ${s.cls}"><span class="health-score num">${Math.round(h.healthScore)}<small>/100</small></span><span class="health-t"><b>Điểm sức khỏe ví</b>${s.label}${h.alerts.length ? `, ${h.alerts.length} cảnh báo` : ''}</span></div>`;
   };
 
+  // ---------- Ảnh: nén trước khi gửi lên AI (cạnh dài tối đa 1280px, JPEG chất lượng 0,82) ----------
   FG.image = {
     compress(file, max, quality) {
       max = max || 1280;
@@ -210,6 +207,7 @@ window.FG = window.FG || {};
     },
   };
 
+  // Vùng thả ảnh: bấm để chọn, kéo thả, hoặc dán (Ctrl+V) ở bất kỳ đâu trên trang
   FG.dropzone = (el, onFile, opts) => {
     opts = opts || {};
     const input = document.createElement('input');
@@ -256,6 +254,7 @@ window.FG = window.FG || {};
       give(files);
     };
     document.addEventListener('paste', onPaste);
+    // Nút "Dán ảnh" một chạm (Clipboard API): điện thoại không có Ctrl+V. Trình duyệt không hỗ trợ thì ẩn nút.
     const btn = opts.pasteBtn;
     if (btn) {
       if (!(navigator.clipboard && navigator.clipboard.read)) btn.hidden = true;
@@ -283,10 +282,14 @@ window.FG = window.FG || {};
     return { pick: () => input.click() };
   };
 
+  // Thông báo trình duyệt cho lời nhắc nợ / món hết 48 giờ. Chỉ bắn khi người dùng mở app;
+  // shortcut: không có push từ server nên app đóng thì không nhắc, cần Backend + Web Push khi làm Giai đoạn 2.
   FG.notify = {
     supported: () => 'Notification' in window,
     granted: () => 'Notification' in window && Notification.permission === 'granted',
+    // Gọi ngay trong sự kiện bấm (chưa await gì) để trình duyệt chịu hiện hộp xin quyền
     ask: () => (FG.notify.supported() && Notification.permission === 'default' ? Notification.requestPermission() : Promise.resolve(FG.notify.supported() && Notification.permission)),
+    // Mỗi lời nhắc (key) chỉ bắn một lần mỗi ngày
     async show(key, title, body) {
       if (!FG.notify.granted()) return;
       const store = 'fg_notified_' + FG.date.today();
@@ -296,6 +299,7 @@ window.FG = window.FG || {};
       localStorage.setItem(store, JSON.stringify(sent));
       const opts = { body, tag: key, icon: 'img/icon-192.png', badge: 'img/icon-192.png', data: { url: 'index.html' } };
       try {
+        // Android Chrome chỉ cho hiện thông báo qua service worker
         const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
         if (reg) return reg.showNotification(title, opts);
         new Notification(title, opts);
@@ -303,11 +307,13 @@ window.FG = window.FG || {};
     },
   };
 
+  // ---------- Định dạng ----------
   const nf = new Intl.NumberFormat('vi-VN');
   FG.fmt = {
     num: (n) => nf.format(Math.round(n)),
     money: (n) => nf.format(Math.round(n)) + ' đ',
     signed: (n, type) => (type === 'income' ? '+' : '−') + nf.format(Math.round(Math.abs(n))) + ' đ',
+    // 18.000.000 -> "18tr", 450.000 -> "450k"
     short(n) {
       const a = Math.abs(n);
       const sign = n < 0 ? '−' : '';
@@ -316,6 +322,7 @@ window.FG = window.FG || {};
       return sign + a;
     },
   };
+  // Ô nhập tiền: tự thêm dấu chấm phân cách hàng nghìn khi gõ
   FG.money = {
     parse: (s) => Number(String(s == null ? '' : s).replace(/\D/g, '')) || 0,
     set(input, v) {
@@ -336,6 +343,7 @@ window.FG = window.FG || {};
   };
   FG.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // ---------- Ngày tháng (dạng YYYY-MM-DD theo giờ máy) ----------
   const pad = (n) => String(n).padStart(2, '0');
   const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   FG.date = {
@@ -355,6 +363,7 @@ window.FG = window.FG || {};
       return pad(d.getDate()) + '/' + pad(d.getMonth() + 1);
     },
     weekday: (s) => WEEKDAYS[FG.date.parse(s).getDay()],
+    // "Hôm nay", "Hôm qua", "Thứ Hai, 30/11"
     label(s) {
       const t = FG.date.today();
       if (s === t) return 'Hôm nay';
@@ -381,13 +390,16 @@ window.FG = window.FG || {};
     },
   };
 
+  // ---------- Dòng sổ dùng chung ----------
+  // opts: actions (nút sửa/xóa), link (bấm cả dòng để sửa), date (thêm ngày vào dòng phụ),
+  //       isNew (nháy sáng), editing (đang sửa), mark (hàm tô từ khóa, trả về HTML đã escape)
   FG.txRow = (t, opts) => {
     opts = opts || {};
     const c = FG.cat(t.category);
     const inc = t.type === 'income';
     const mk = opts.mark || FG.esc;
     const name = t.note || c.name;
-    const meta = [mk(c.name), FG.esc(FG.account(t.account).name)];
+    const meta = [mk(c.name)];
     if (opts.date) meta.push(FG.esc(FG.date.label(t.date)));
     const cls = ['row', opts.actions && 'has-actions', opts.link && 'is-link', opts.isNew && 'is-new', opts.editing && 'is-editing']
       .filter(Boolean)
@@ -407,6 +419,7 @@ window.FG = window.FG || {};
     </li>`;
   };
 
+  // ---------- Hoa văn tờ tiền: hoa thị guilloche + sóng ----------
   FG.guilloche = (svg, o) => {
     o = o || {};
     const w = svg.clientWidth;
@@ -443,6 +456,7 @@ window.FG = window.FG || {};
     }
     svg.innerHTML = `${waves}${ring(150 * s, 22 * s, 9, 28, 0.16)}${ring(96 * s, 14 * s, 7, 22, 0.22)}${ring(44 * s, 8 * s, 5, 14, 0.3)}`;
   };
+  // Chạy fn khi phông chữ tải xong và mỗi lần đổi cỡ cửa sổ (vẽ lại hoa văn, biểu đồ)
   FG.onLayout = (fn) => {
     let t;
     addEventListener('resize', () => {
@@ -454,6 +468,8 @@ window.FG = window.FG || {};
   };
   FG.reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ---------- Khung trang: thanh trên + thanh tab di động ----------
+  // Chưa đăng nhập -> trang đăng nhập; chưa thiết lập tài chính -> trang Thiết lập
   FG.requireAuth = (opts) => {
     FG.seed && FG.seed.ensureDemo();
     const u = FG.auth.currentUser();
@@ -475,6 +491,8 @@ window.FG = window.FG || {};
   };
   FG.firstName = (name) => String(name || '').trim().split(/\s+/).pop() || 'bạn';
 
+  // active: dashboard | record | transactions | goals | guard | onboarding
+  // opts.quickAdd: trang có ngăn nhập nhanh riêng (tự xử lý phím N)
   FG.mountShell = (active, user, opts) => {
     opts = opts || {};
     const nav = [
@@ -485,7 +503,7 @@ window.FG = window.FG || {};
     ];
     const cur = (id) => (id === active ? ' aria-current="page"' : '');
     const top = document.getElementById('topbar');
-    const isDemo = FG.config.USE_MOCK && user.id === 'demo';
+      const isDemo = String(user.id) === 'demo' && !FG.backend.isRemote();
     top.innerHTML = `<div class="topbar-in">
       <a class="brand" href="index.html" aria-label="FinGuard, trang tổng quan"><span class="brand-mark">${FG.icon('shield', 17)}</span>FinGuard</a>
       <nav class="nav" aria-label="Điều hướng chính">${nav.map((n) => `<a href="${n.href}"${cur(n.id)}>${n.label}</a>`).join('')}</nav>
@@ -527,6 +545,7 @@ window.FG = window.FG || {};
     });
     top.querySelector('#logoutBtn').addEventListener('click', FG.auth.logout);
 
+    // Chân trang: thương hiệu, liên kết các trang, ghi chú về dữ liệu (chèn ngay sau <main>, trước thanh tab)
     const main = document.querySelector('main');
     if (main && !document.getElementById('siteFoot')) {
       const link = (n) => `<a href="${n.href}"${cur(n.id)}>${n.label}</a>`;
@@ -558,13 +577,14 @@ window.FG = window.FG || {};
         </section>
         <div class="foot-base">
           <span>© ${new Date().getFullYear()} FinGuard</span>
-          ${user.guest ? '<span>Tài khoản khách: dữ liệu chỉ lưu trên trình duyệt này.</span>' : FG.config.USE_MOCK ? '<span>Bản demo: dữ liệu chỉ lưu trên trình duyệt này.</span>' : ''}
+          ${user.guest ? '<span>Tài khoản khách: dữ liệu chỉ lưu trên trình duyệt này.</span>' : String(user.id) === 'demo' && !FG.backend.isRemote() ? '<span>Bản demo: dữ liệu chỉ lưu trên trình duyệt này.</span>' : ''}
           <span class="foot-keys">Nhấn <kbd>N</kbd> để ghi khoản mới</span>
         </div>
       </div>`;
       main.after(foot);
     }
 
+    // Thanh tab di động: 4 mục + nút "Kiểm tra" ở giữa
     const tab = document.getElementById('tabbar');
     if (tab) {
       const t = (n) => `<a href="${n.href}"${cur(n.id)}>${FG.icon(n.icon, 22)}<span>${n.label}</span></a>`;
@@ -573,6 +593,7 @@ window.FG = window.FG || {};
         ${t(nav[2])}${t(nav[3])}`;
     }
 
+    // Phím tắt N: ghi khoản mới (trang có ngăn nhập nhanh tự xử lý phím này)
     if (!opts.quickAdd && active !== 'record' && active !== 'onboarding')
       document.addEventListener('keydown', (e) => {
         if (e.key !== 'n' && e.key !== 'N') return;
@@ -585,6 +606,7 @@ window.FG = window.FG || {};
       });
   };
 
+  // ---------- Toast ----------
   let toastTimer;
   FG.toast = (msg, action) => {
     let el = document.getElementById('toast');
@@ -608,6 +630,7 @@ window.FG = window.FG || {};
     toastTimer = setTimeout(() => el.classList.remove('show'), action ? 6000 : 3200);
   };
 
+  // ---------- Hộp xác nhận ----------
   FG.confirm = ({ title, body, ok, danger }) =>
     new Promise((resolve) => {
       const d = document.createElement('dialog');
@@ -629,6 +652,7 @@ window.FG = window.FG || {};
       d.querySelector('[value=cancel]').focus();
     });
 
+  // Xóa một giao dịch có hỏi lại + cho hoàn tác
   FG.deleteTx = async (id, onDone) => {
     const t = await FG.tx.get(id);
     if (!t) return;
@@ -651,6 +675,7 @@ window.FG = window.FG || {};
     });
   };
 
+  // ---------- Cài lên màn hình chính, mở được khi mất mạng (sw.js) ----------
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }

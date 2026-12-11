@@ -1,3 +1,4 @@
+// Trang Kiểm tra trước khi mua: thả ảnh giỏ hàng -> AI đọc -> thẻ kiểm tra lại (sửa 1 chạm) -> trang Kết quả
 (function (FG) {
   const user = FG.requireAuth();
   if (!user) return;
@@ -5,18 +6,15 @@
 
   const $ = (id) => document.getElementById(id);
   const num = FG.fmt.num;
-  let thumb = null;
+  let thumb = null; // ảnh nhỏ (data URL) để hiện lại ở trang Kết quả
   let source = 'ai';
   let busy = false;
-  let readUrl = null;
+  let readUrl = null; // ảnh đang hiện ở bước "AI đang đọc"
 
   const TERMS = [1, 2, 3, 6, 12];
-  const REQUIRED = { totalPayable: 'Tổng phải trả', selectedTerm: 'Số kỳ', amountPerTerm: 'Tiền mỗi kỳ', dueDayOfMonth: 'Hạn trả hàng tháng' };
+  const REQUIRED = { selectedTerm: 'Số kỳ', amountPerTerm: 'Tiền mỗi kỳ', dueDayOfMonth: 'Hạn trả hàng tháng' };
   const SCREEN = { cart: 'Giỏ hàng', checkout: 'Trang thanh toán', term_selection: 'Bảng chọn kỳ hạn', order_confirmation: 'Đơn đã chốt' };
   let screenType = 'cart';
-  let zeroInterest = null;
-  let amountTouched = false;
-  let autoAmount = null;
 
   $('dropIc').innerHTML = FG.icon('cart', 30);
   $('sampleBtn').innerHTML = FG.icon('image', 17) + 'Giỏ hàng mẫu';
@@ -36,6 +34,7 @@
     $('review').hidden = which !== 'review';
   }
 
+  // ---------- Đọc ảnh: POST /api/ocr/extract (mode "bnpl") ----------
   const toDataURL = (blob) =>
     new Promise((res) => {
       const r = new FileReader();
@@ -79,6 +78,7 @@
   $('drop').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-sample]');
     if (!b) return;
+    // Ảnh mẫu: tên tệp chọn tình huống của bản giả lập (giỏ hàng / đơn đã chốt / ảnh không hợp lệ)
     const blob = await (await fetch(b.dataset.sample.includes('other') ? 'img/og.jpg' : 'img/sample-cart.svg')).blob();
     handle(new File([blob], b.dataset.sample, { type: blob.type || 'image/svg+xml' }));
   });
@@ -93,20 +93,19 @@
     $('pickBtn').focus();
   });
 
+  // ---------- Review Card 1: dữ liệu bnplCartSchema ----------
   function fill(d) {
     screenType = d.screenType || 'cart';
-    zeroInterest = d.isZeroInterest == null ? null : !!d.isZeroInterest;
     $('fName').value = d.itemName || '';
     const code = FG.PROVIDERS.some((p) => p.code === d.provider) ? d.provider : 'OTHER';
     $('fPlat').querySelector(`input[value="${d.provider ? code : 'SPAYLATER'}"]`).checked = true;
     termChips(d.selectedTerm && !TERMS.includes(d.selectedTerm) ? d.selectedTerm : null);
     const t = $('fTerm').querySelector(`input[value="${d.selectedTerm}"]`);
     if (t) t.checked = true;
-    FG.money.set($('fTotal'), d.totalPayable || 0);
-    FG.money.set($('fPrice'), d.itemPrice || 0);
     FG.money.set($('fAmount'), d.amountPerTerm || 0);
-    amountTouched = false;
-    autoAmount = null;
+    // Không có giá gốc nhưng có phí mỗi kỳ: giá gốc = (tiền mỗi kỳ − phí mỗi kỳ) × số kỳ
+    const base = d.feePerTerm > 0 && d.amountPerTerm > d.feePerTerm && d.selectedTerm ? (d.amountPerTerm - d.feePerTerm) * d.selectedTerm : 0;
+    FG.money.set($('fPrice'), d.itemPrice || base);
     $('fRemain').value = d.remainingTerms || d.selectedTerm || '';
     $('fDay').value = d.dueDayOfMonth >= 1 && d.dueDayOfMonth <= 31 ? String(d.dueDayOfMonth) : '';
     $('rvShot').hidden = !thumb;
@@ -119,26 +118,32 @@
     if (source === 'ai') $('rvTitle').focus();
   }
 
+  // BnplPlanInput gửi lên POST /api/bnpl/analyze (đúng tên trường của Backend).
+  // Tổng phải trả = (tiền gốc mỗi kỳ + phí/lãi mỗi kỳ) × số kỳ = tiền mỗi kỳ hiển thị × số kỳ
+  // (SPayLater hiện tiền mỗi kỳ đã gồm phí, nên không cộng phí thêm lần nữa).
   const plan = () => {
+    const selectedTerm = Number(($('fTerm').querySelector('input:checked') || {}).value) || 0;
+    const amountPerTerm = FG.money.parse($('fAmount').value);
     const p = {
       provider: ($('fPlat').querySelector('input:checked') || {}).value || 'OTHER',
       itemName: $('fName').value.trim() || null,
-      totalPayable: FG.money.parse($('fTotal').value),
-      selectedTerm: Number(($('fTerm').querySelector('input:checked') || {}).value) || 0,
-      amountPerTerm: FG.money.parse($('fAmount').value),
+      totalPayable: amountPerTerm * selectedTerm,
+      selectedTerm,
+      amountPerTerm,
       dueDayOfMonth: Number($('fDay').value) || 0,
     };
     const price = FG.money.parse($('fPrice').value);
     if (price > 0) p.itemPrice = price;
+    // Đơn đã chốt có thể đã trả vài kỳ: gửi số kỳ còn lại (1..selectedTerm)
     if (screenType === 'order_confirmation' && p.selectedTerm >= 1)
       p.remainingTerms = Math.min(p.selectedTerm, Math.max(1, Math.round(Number($('fRemain').value)) || p.selectedTerm));
     return p;
   };
 
+  // = getBnplReviewState trong docs/reference/frontend-api-contract-v3.md
   function reviewState(p) {
     if (screenType === 'other') return { invalid: true, missing: [], canAnalyze: false };
     const missing = [];
-    if (!(p.totalPayable > 0)) missing.push('totalPayable');
     if (!(p.selectedTerm >= 1)) missing.push('selectedTerm');
     if (!(p.amountPerTerm > 0)) missing.push('amountPerTerm');
     if (!(p.dueDayOfMonth >= 1 && p.dueDayOfMonth <= 31)) missing.push('dueDayOfMonth');
@@ -148,6 +153,7 @@
   function paint() {
     const p = plan();
     const st = reviewState(p);
+    FG.money.set($('fTotal'), p.totalPayable);
     $('review').querySelectorAll('[data-f]').forEach((el) => {
       const miss = st.missing.includes(el.dataset.f);
       el.classList.toggle('is-missing', miss);
@@ -159,39 +165,30 @@
     banner.innerHTML = st.invalid
       ? `${FG.icon('alert', 18)}<span>Ảnh không phải màn hình giỏ hàng hoặc bảng chọn kỳ hạn. Vui lòng chụp lại.</span>`
       : `${FG.icon('check', 18)}<span>Đây là đơn đã chốt. Kiểm tra lại số liệu rồi lưu thẳng vào Sổ nợ đang trả, hoặc vẫn phân tích an toàn ví.</span>`;
-    $('rvTags').innerHTML =
-      (SCREEN[screenType] ? `<span class="tag">${SCREEN[screenType]}</span>` : '') +
-      (zeroInterest === true ? `<span class="tag is-good">${FG.icon('check', 13)}0% lãi suất</span>` : zeroInterest === false ? '<span class="tag is-warn">Có lãi / phí chuyển đổi</span>' : '');
+    $('rvTags').innerHTML = SCREEN[screenType] ? `<span class="tag">${SCREEN[screenType]}</span>` : '';
+    // Ảnh không hợp lệ: khóa mọi ô, chỉ còn chọn ảnh khác
     $('review').querySelectorAll('.rv-fields input, .rv-fields select').forEach((i) => (i.disabled = st.invalid));
     $('fRemainWrap').hidden = !st.order;
     $('fRemain').max = p.selectedTerm || 1;
     $('goBtn').disabled = !st.canAnalyze;
     $('saveDebtBtn').hidden = !st.order;
     $('saveDebtBtn').disabled = !st.canAnalyze;
+    // Tóm tắt
     if (st.invalid) $('rvSum').textContent = '';
     else if (st.missing.length) $('rvSum').innerHTML = `Điền nốt <b>${st.missing.map((k) => REQUIRED[k]).join(', ')}</b> (ô viền cam) để mở khóa nút phân tích.`;
     else {
       const first = FG.cashflow.firstDueAfter(p.dueDayOfMonth);
       const last = FG.cashflow.dueDate(first, p.selectedTerm - 1);
       const fee = p.itemPrice ? p.totalPayable - p.itemPrice : 0;
-      const off = Math.abs(p.selectedTerm * p.amountPerTerm - p.totalPayable) / p.totalPayable;
       $('rvSum').innerHTML = `${p.selectedTerm} kỳ × <b class="num">${num(p.amountPerTerm)} đ</b>, từ <b>${FG.date.short(first)}</b> đến <b>${FG.date.short(last)}</b>. Tổng phải trả <b class="num">${num(p.totalPayable)} đ</b>${
         fee > 1000 ? `, đắt hơn mua thẳng <b class="num is-negative">${num(fee)} đ</b> (lãi, phí)` : ''
-      }.${off > 0.05 ? `<span class="rv-warn">${FG.icon('alert', 14)}${p.selectedTerm} × ${num(p.amountPerTerm)} đ = ${num(p.selectedTerm * p.amountPerTerm)} đ, lệch ${Math.round(off * 100)}% so với tổng phải trả. Kiểm tra lại tiền mỗi kỳ.</span>` : ''}`;
+      }.`;
     }
   }
-  const suggestAmount = () => {
-    const p = plan();
-    const cur = FG.money.parse($('fAmount').value);
-    if (!p.totalPayable || !p.selectedTerm || (cur && (amountTouched || cur !== autoAmount))) return;
-    autoAmount = Math.round(p.totalPayable / p.selectedTerm);
-    FG.money.set($('fAmount'), autoAmount);
-  };
-  FG.money.bind($('fTotal'), () => (suggestAmount(), paint()));
   FG.money.bind($('fPrice'), paint);
-  FG.money.bind($('fAmount'), (v) => ((amountTouched = v > 0), paint()));
+  FG.money.bind($('fAmount'), paint);
   $('fRemain').addEventListener('input', paint);
-  $('fTerm').addEventListener('change', () => (suggestAmount(), paint()));
+  $('fTerm').addEventListener('change', paint);
   ['fDay', 'fPlat', 'fName'].forEach((id) => $(id).addEventListener(id === 'fName' ? 'input' : 'change', paint));
 
   const firstMissing = (st) => st.missing.length && $('review').querySelector(`[data-f="${st.missing[0]}"] input, [data-f="${st.missing[0]}"] select`);
@@ -207,6 +204,7 @@
     location.href = 'result.html';
   });
 
+  // Đơn đã chốt: POST /api/bnpl/confirm với decision "active"
   $('saveDebtBtn').addEventListener('click', async () => {
     const p = plan();
     if (!reviewState(p).canAnalyze) return;
@@ -223,16 +221,20 @@
     }
   });
 
+  // ---------- Bối cảnh bên phải ----------
   async function renderContext() {
     let [txs, goals, debts, cools, fc] = await Promise.all([FG.tx.list(), FG.goals.list(), FG.debts.list(), FG.cooldowns.list(), FG.risk.forecast(30)]);
-    const reserved = FG.calc.reserved(goals);
+    let reserved = FG.calc.reserved(goals);
     let start = FG.calc.available(user, txs, goals);
+    // Tài khoản nối Backend lấy số dư, nợ, dự báo và điểm sức khỏe từ GET /api/dashboard để khớp nhau
     let remote = null;
     let note = '';
-    if (!FG.config.USE_MOCK) {
+    if (FG.backend.isRemote()) {
       try {
         remote = await FG.risk.remote(30);
         ({ start, fc, debts } = remote);
+        [goals, cools] = await Promise.all([FG.goals.list(), FG.cooldowns.list()]);
+        reserved = FG.calc.reserved(goals);
       } catch (e) {
         note = `<p class="muted">Chưa tải được số liệu từ Backend (${FG.esc(e.message)}). Đang hiện dữ liệu trên máy.</p>`;
       }
@@ -257,6 +259,7 @@
       <div class="ctx-health" id="ctxHealth"></div>
       ${waiting ? `<a class="link ctx-cool" href="goals.html#cool">${FG.icon('clock', 16)}${waiting} món đang chờ 48 giờ</a>` : ''}
       <a class="link" href="onboarding.html">Sửa thu nhập, chi cố định</a>`;
+    // Điểm sức khỏe ví hiện tại (GET /api/dashboard)
     try {
       const { health } = remote || (await FG.backend.dashboard());
       $('ctxHealth').innerHTML = FG.healthBadge(health);
@@ -270,6 +273,7 @@
     const small = svg.clientWidth < 560;
     FG.guilloche(svg, { cx: (w) => (small ? w - 30 : w - 150), cy: (w, h) => (small ? 60 : h * 0.4), scale: small ? 0.55 : 0.85, waveY: (w, h) => h * 0.55, waves: 12 });
   });
+  // Quay lại từ trang Kết quả để sửa thông tin món hàng
   const prev = sessionStorage.getItem('fg_guard_edit') && FG.check.get();
   sessionStorage.removeItem('fg_guard_edit');
   if (prev && prev.plan) {

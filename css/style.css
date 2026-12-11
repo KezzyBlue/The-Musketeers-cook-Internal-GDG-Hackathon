@@ -1,12 +1,17 @@
+/* FinGuard — Mực & vàng. Phần dùng chung cho mọi trang + từng trang trong ứng dụng. */
 :root{
   --text:#ECEEF1;
   --bg:#090E1B; --surface:#10172A; --surface-2:#172038; --line:#222C44; --line-2:#2D3853;
+  /* chữ phụ: tối thiểu ~6.4:1 trên mọi nền (bg, surface, surface-2) */
   --muted:#AEB6C6; --faint:#9AA3B6;
+  /* tờ tiền */
   --n1:#0A1430; --n2:#10204A; --n3:#182E63; --n4:#203B78;
   --on-note:#FBF6EA; --on-note-muted:#E9DFC6; --engrave:#E0BE74;
   --glow:rgba(230,190,110,.14); --frame:rgba(240,215,160,.24); --strip:rgba(4,8,22,.32);
+  /* nhũ vàng */
   --btn:#D6AE5C; --btn-hover:#E2BC6C; --btn-fg:#1A1406; --btn-shadow:rgba(214,174,92,.3); --kbd-bg:rgba(0,0,0,.16);
   --accent:#E6C47E; --accent-soft:rgba(230,196,126,.14);
+  /* ý nghĩa */
   --income:#7FC8A9; --income-soft:rgba(127,200,169,.12);
   --negative:#F29483; --negative-soft:rgba(242,148,131,.12);
   --bone:#E9E2D6;
@@ -30,6 +35,7 @@ h1,h2,h3{text-wrap:balance}
 .is-income{color:var(--income)}
 .is-negative{color:var(--negative)}
 
+/* ---------- Thanh trên ---------- */
 .topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:saturate(1.2) blur(8px);border-bottom:1px solid var(--line)}
 .topbar-in{max-width:1240px;margin:0 auto;padding:0 28px;height:64px;display:flex;align-items:center;gap:32px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;letter-spacing:-.01em}
@@ -49,6 +55,7 @@ h1,h2,h3{text-wrap:balance}
 .me-menu button{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 12px;border:0;border-radius:var(--r-md);background:transparent;font-size:14px;font-weight:500;text-align:left}
 .me-menu button:hover{background:var(--line)}
 
+/* ---------- Nút ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 18px;border-radius:var(--r-md);border:0;font-weight:600;font-size:14px;text-decoration:none;white-space:nowrap;transition:background .15s,transform .1s,border-color .15s,color .15s}
 .btn:active{transform:translateY(1px)}
 .btn-primary{background:var(--btn);color:var(--btn-fg)}
@@ -71,6 +78,7 @@ kbd{font-family:var(--body);font-size:11.5px;font-weight:600;padding:1px 6px;bor
 .link{color:var(--accent);font-size:14px;font-weight:500;text-decoration:none;padding:4px 2px}
 .link:hover{text-decoration:underline;text-underline-offset:3px}
 
+/* ---------- Bố cục trang ---------- */
 main{max-width:1240px;margin:0 auto;padding:28px 28px 64px}
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
 .page-head h1{margin:0;font-size:26px;font-weight:600;letter-spacing:-.02em}
@@ -80,6 +88,7 @@ main{max-width:1240px;margin:0 auto;padding:28px 28px 64px}
 .sec-head h2{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
 
+/* ---------- Tờ tiền ---------- */
 .note{position:relative;overflow:hidden;border-radius:var(--r-note);color:var(--on-note);
   background:
     radial-gradient(120% 90% at 85% 20%, var(--glow), transparent 55%),
@@ -89,6 +98,7 @@ main{max-width:1240px;margin:0 auto;padding:28px 28px 64px}
 .note-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .note-art path{fill:none;stroke:var(--engrave);vector-effect:non-scaling-stroke}
 
+/* ---------- Điều khiển ---------- */
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-md);padding:4px;gap:4px}
 .seg label{position:relative}
 .seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
@@ -114,6 +124,7 @@ fieldset.field{border:0;padding:0;margin:0;min-width:0}
 fieldset.field legend{padding:0}
 .err{color:var(--negative);font-size:12.5px;margin:6px 0 0;min-height:18px}
 
+/* ---------- Dòng sổ ---------- */
 .rows{list-style:none;margin:0;padding:0}
 .row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:12px;padding:11px 8px;margin:0 -8px;border-radius:var(--r-md)}
 .row + .row{border-top:1px dashed rgba(255,255,255,.06)}
@@ -136,12 +147,14 @@ fieldset.field legend{padding:0}
 .mark{background:var(--accent-soft);color:var(--text);border-radius:0;padding:0 1px}
 @media (hover:none){ .row-act{opacity:1} }
 
+/* ---------- Toast ---------- */
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);opacity:0;max-width:calc(100vw - 32px);background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r-md);padding:10px 10px 10px 16px;min-height:46px;display:flex;align-items:center;gap:14px;font-size:14px;box-shadow:0 12px 32px rgba(0,0,0,.45);transition:opacity .2s,transform .2s;z-index:60;pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .toast > svg{color:var(--income);flex:none}
 .toast button{height:32px;padding:0 12px;border:0;border-radius:var(--r-md);background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:13.5px;white-space:nowrap}
 .toast button:hover{background:rgba(230,196,126,.24)}
 
+/* ---------- Hộp xác nhận ---------- */
 dialog.modal{border:1px solid var(--line-2);border-radius:var(--r-lg);padding:24px;width:min(420px,calc(100vw - 32px));background:var(--surface);color:var(--text);box-shadow:0 24px 60px rgba(0,0,0,.55)}
 dialog.modal::backdrop{background:rgba(5,6,8,.62)}
 dialog.modal[open]{animation:pop .18s ease-out}
@@ -150,10 +163,16 @@ dialog.modal h2{margin:0 0 8px;font-size:19px;font-weight:600}
 dialog.modal p{margin:0;color:var(--muted);font-size:14.5px}
 dialog.modal p b{color:var(--text);font-weight:600}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.jar-pop{list-style:none;margin:0;padding:0}
+.jar-pop li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line-2);font-size:14.5px}
+.jar-pop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jar-pop b{font-weight:600;white-space:nowrap}
 
+/* ---------- Trống ---------- */
 .empty{color:var(--muted);font-size:14px}
 .empty strong{display:block;color:var(--text);font-weight:600;margin-bottom:2px}
 
+/* ---------- Chân trang ---------- */
 .site-foot{border-top:1px solid var(--line)}
 .foot-in{max-width:1240px;margin:0 auto;padding:36px 28px 28px;display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,.9fr)) minmax(0,1.1fr);gap:32px}
 .foot-brand p{margin:10px 0 0;color:var(--muted);font-size:14px;max-width:340px}
@@ -167,14 +186,18 @@ dialog.modal p b{color:var(--text);font-weight:600}
 .foot-team li span{display:block;font-size:12px;color:var(--faint)}
 body.first-run .foot-col{display:none}
 
+/* ---------- Thanh tab di động ---------- */
 .tabbar{display:none}
 
+/* =========================================================
+   Trang Tổng quan
+   ========================================================= */
 .greet{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:18px}
 .greet h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.015em}
 .greet p{margin:0;color:var(--muted);font-size:14px}
 .month-nav{display:flex;align-items:center;gap:4px}
 
-.hero .note-body{position:relative;padding:34px 40px 0;min-height:236px;display:flex;flex-direction:column}
+.hero .note-body{position:relative;padding:34px 40px 30px;min-height:200px;display:flex;flex-direction:column}
 .note-label{font-size:14px;color:var(--on-note-muted);margin:0 0 2px;font-weight:500}
 .balance{display:flex;align-items:baseline;gap:10px;margin:0;font-family:var(--display);font-weight:800;line-height:.9;letter-spacing:.005em}
 .balance .val{font-size:clamp(64px,9vw,112px)}
@@ -182,13 +205,6 @@ body.first-run .foot-col{display:none}
 .balance.is-negative .val{color:#FFB3A5}
 .note-sub{margin:14px 0 0;font-size:14px;color:var(--on-note-muted)}
 .note-sub strong{color:var(--on-note);font-weight:600}
-.accounts{position:relative;margin-top:auto;margin-bottom:0;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--frame);margin-left:-40px;margin-right:-40px;background:var(--strip)}
-.acc{padding:16px 40px 20px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.acc + .acc{border-left:1px solid var(--frame)}
-.acc-name{font-size:13px;color:var(--on-note-muted);display:flex;align-items:center;gap:8px}
-.acc-val{margin:0;font-family:var(--display);font-weight:700;font-size:28px;line-height:1.1;letter-spacing:.01em}
-.acc-val small{font-size:17px;opacity:.8;margin-left:3px}
-.acc-val.is-negative{color:#FFB3A5}
 
 .dash-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px;margin-top:36px;align-items:start}
 .section + .section{margin-top:36px;padding-top:28px;border-top:1px solid var(--line)}
@@ -256,6 +272,7 @@ body.first-run .foot-col{display:none}
 .recent .empty{padding:22px 4px 18px}
 .recent .empty .btn{margin-top:14px}
 
+/* Ngăn kéo nhập nhanh */
 dialog.sheet{border:0;padding:0;margin:0;background:var(--surface);color:var(--text);max-height:100dvh;height:100dvh;width:440px;max-width:100vw;margin-left:auto;border-left:1px solid var(--line)}
 dialog.sheet::backdrop{background:rgba(5,6,8,.62)}
 dialog.sheet[open]{animation:slideIn .28s cubic-bezier(.2,.8,.2,1)}
@@ -281,6 +298,9 @@ dialog.sheet[open]{animation:slideIn .28s cubic-bezier(.2,.8,.2,1)}
 .sheet-foot .btn{width:100%;height:50px;font-size:15px}
 .sheet-more{display:block;text-align:center;margin-top:10px;font-size:13px}
 
+/* =========================================================
+   Trang Ghi thu chi
+   ========================================================= */
 .rec-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px;align-items:start}
 .entry{padding:14px}
 .entry .note{transition:box-shadow .15s}
@@ -314,6 +334,7 @@ dialog.sheet[open]{animation:slideIn .28s cubic-bezier(.2,.8,.2,1)}
 .tile input:checked + span{border-color:var(--accent);background:var(--accent-soft)}
 .tile input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
 .t-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Danh mục tự tạo: ô chọn + nút sửa */
 .tile-wrap{position:relative;min-width:0}
 .tile-wrap .tile > span{padding-right:44px}
 .tile-edit{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:var(--r-md);background:transparent;color:var(--faint);z-index:1}
@@ -323,6 +344,7 @@ dialog.sheet[open]{animation:slideIn .28s cubic-bezier(.2,.8,.2,1)}
 .tile-add .ic{width:30px;height:30px;padding:6px;border-radius:var(--r-md);background:var(--surface-2);color:var(--accent);flex:none}
 .tile-add:hover{color:var(--text);border-color:var(--accent);background:var(--accent-soft)}
 
+/* Hộp tạo / sửa danh mục */
 dialog.cat-modal{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;overflow:hidden}
 .cat-modal form{display:flex;flex-direction:column;max-height:calc(100dvh - 34px);overflow-y:auto;padding:20px 22px 0}
 .cm-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -347,12 +369,6 @@ dialog.modal .cm-head h2{margin:0}
 .cm-custom.is-on span .ic{display:none}
 .cm-actions{position:sticky;bottom:0;margin:20px -22px 0;padding:14px 22px 18px;background:var(--surface);border-top:1px solid var(--line)}
 .cm-actions .btn-danger{margin-right:auto}
-.accs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.accs .tile > span{height:auto;padding:11px 12px;flex-direction:column;align-items:flex-start;gap:2px}
-.accs .a-name{display:flex;align-items:center;gap:8px;font-weight:600}
-.accs .a-name svg{color:var(--accent)}
-.accs .a-bal{font-size:12.5px;color:var(--faint)}
-.accs .a-bal.is-negative{color:var(--negative)}
 .e-two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px}
 .e-foot{display:flex;align-items:center;gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
 .e-hint{margin-left:auto;font-size:13px;color:var(--faint);display:flex;align-items:center;gap:5px}
@@ -367,6 +383,9 @@ dialog.modal .cm-head h2{margin:0}
 .t-sum dd{margin:0;font-family:var(--display);font-weight:700;font-size:26px;line-height:1.15;letter-spacing:.01em}
 .today .empty{padding:22px 4px 18px}
 
+/* =========================================================
+   Trang Sổ giao dịch
+   ========================================================= */
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px}
 .month-pick{position:relative;display:flex;align-items:center;gap:4px}
 .period-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-width:150px;padding:0 14px;border:1px solid transparent;border-radius:var(--r-md);background:transparent;color:var(--text);transition:border-color .15s,background .15s}
@@ -417,6 +436,9 @@ dialog.modal .cm-head h2{margin:0}
 .book .empty strong{font-size:17px;margin-bottom:4px}
 .book .empty .btn{margin-top:16px}
 
+/* =========================================================
+   Thành phần dùng chung cho các tính năng dự báo
+   ========================================================= */
 .me-menu a{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:var(--r-md);font-size:14px;font-weight:500;text-decoration:none}
 .me-menu a:hover{background:var(--line)}
 .topbar-end .btn[aria-current="page"]{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--accent)}
@@ -426,16 +448,19 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .hint b{color:var(--muted);font-weight:600}
 .txt.short{max-width:220px}
 
+/* Nhãn trạng thái: chấm màu + chữ */
 .pill{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px;border-radius:var(--r-md);font-size:13px;font-weight:600;white-space:nowrap;background:var(--surface-2);color:var(--text)}
 .pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
 .pill.is-safe{color:var(--income);background:var(--income-soft)}
 .pill.is-warn{color:var(--warn);background:var(--warn-soft)}
 .pill.is-danger{color:var(--negative);background:var(--negative-soft)}
 
+/* Nút thêm nhanh dạng chip */
 .chips-add{margin-top:10px}
 .chip-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 10px;border-radius:var(--r-md);border:1px dashed var(--line-2);background:transparent;color:var(--muted);font-size:13px;font-weight:500;transition:color .15s,border-color .15s,background .15s}
 .chip-btn:hover{color:var(--text);border-color:var(--accent);background:var(--accent-soft)}
 
+/* Vùng thả ảnh */
 .drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;min-height:150px;padding:22px;border-radius:var(--r-lg);border:1.5px dashed var(--line-2);background:color-mix(in srgb,var(--surface-2) 45%,transparent);cursor:pointer;transition:border-color .15s,background .15s}
 .drop:hover,.drop.is-over{border-color:var(--accent);background:var(--accent-soft)}
 .drop-ic{width:52px;height:52px;border-radius:var(--r-lg);display:grid;place-items:center;background:var(--surface-2);color:var(--accent);margin-bottom:4px}
@@ -449,6 +474,9 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--line-2);border-top-color:var(--accent);animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* =========================================================
+   Trang Thiết lập tài chính
+   ========================================================= */
 .steps{list-style:none;margin:0 0 22px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .steps button{width:100%;display:flex;align-items:center;gap:12px;height:54px;padding:0 16px;border-radius:var(--r-lg);border:1px solid var(--line);background:transparent;color:var(--muted);font-weight:600;font-size:14.5px;text-align:left;transition:border-color .15s,color .15s,background .15s}
 .steps b{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-size:17px;border:1px solid var(--line-2);flex:none}
@@ -517,6 +545,9 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .ob-fc b{font-weight:600}
 .ob-fc-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:13px;color:var(--muted)}
 
+/* =========================================================
+   Trang Kiểm tra trước khi mua
+   ========================================================= */
 .gd-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:28px;align-items:start}
 .gd-drop{min-height:340px;display:flex;flex-direction:column;cursor:pointer;transition:box-shadow .15s}
 .gd-drop::before{border-style:dashed;transition:border-color .15s,inset .15s}
@@ -569,8 +600,6 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .rv-sum{margin:16px 0 0;padding:12px 14px;border-radius:var(--r-md);background:var(--surface-2);font-size:14px;color:var(--muted)}
 .rv-sum b{color:var(--text);font-weight:600}
 .rv-sum b.is-negative{color:var(--negative)}
-.rv-warn{display:flex;align-items:flex-start;gap:6px;margin-top:8px;color:#FFE0B5}
-.rv-warn svg{flex:none;margin-top:3px;color:var(--warn)}
 .rv-remain{display:block;margin-top:16px;max-width:200px}
 .rc-override{display:flex;align-items:center;gap:10px;margin:-6px 0 16px;font-size:14px;cursor:pointer}
 .rc-override input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent)}
@@ -590,12 +619,16 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .ctx-debts{list-style:none;margin:0;padding:0}
 .ctx-debts li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px dashed var(--line-2);font-size:13px;color:var(--muted)}
 .ctx-debts li:last-child{border-bottom:0}
-.ctx-debts b{display:block;color:var(--text);font-weight:600;font-size:14px}
+.ctx-debts li > span:first-child{min-width:0}
+.ctx-debts b{display:block;color:var(--text);font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctx-debts .num{text-align:right;color:var(--text);font-weight:600;font-size:14px;white-space:nowrap}
 .ctx-debts small{display:block;color:var(--faint);font-weight:400;font-size:12px}
 .gd-ctx .link{display:flex;align-items:center;gap:6px;margin-top:10px;width:max-content}
 .ctx-cool{margin-top:14px}
 
+/* =========================================================
+   Trang Kết quả kiểm tra
+   ========================================================= */
 .back{display:inline-flex;align-items:center;gap:4px;margin:-6px 0 14px}
 .res-empty{padding:36px;max-width:640px}
 .res-empty h1{margin:0 0 6px;font-size:24px;font-weight:600}
@@ -606,6 +639,9 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .verdict.is-warn{--st:var(--warn)}
 .verdict.is-safe{--st:var(--income)}
 .vd-top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;font-size:14px;color:var(--muted)}
+.vd-item{display:flex;min-width:0;max-width:100%}
+.vd-item b{font-weight:inherit;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vd-item > span{flex:none}
 .vd-h{margin:18px 0 2px;font-size:24px;font-weight:600;letter-spacing:-.015em;max-width:32ch}
 .vd-num{margin:0;font-family:var(--display);font-weight:800;font-size:clamp(68px,9vw,116px);line-height:.95;letter-spacing:.005em;color:var(--st)}
 .vd-num span{font-size:.38em;font-weight:700;margin-left:10px;opacity:.85}
@@ -658,7 +694,7 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .item-card img{width:76px;height:76px;object-fit:cover;object-position:top;border-radius:var(--r-md);flex:none;background:#fff}
 .ic-ph{width:76px;height:76px;border-radius:var(--r-md);display:grid;place-items:center;background:var(--surface-2);color:var(--muted);flex:none}
 .ic-main{flex:1;min-width:0}
-.ic-main > b{display:block;font-size:16px;font-weight:600}
+.ic-main > b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ic-main > span{display:block;font-size:13.5px;color:var(--muted);margin-top:2px}
 .ic-dues{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .ic-dues li{padding:7px 12px;border-radius:var(--r-md);background:var(--surface-2);font-size:12.5px;display:grid;grid-template-columns:auto auto;gap:0 8px;align-items:baseline}
@@ -695,6 +731,9 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .plan-warn svg{flex:none;margin-top:2px}
 .plan-foot{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px}
 
+/* =========================================================
+   Trang Mục tiêu
+   ========================================================= */
 .gl-sec{margin-top:34px}
 .section.gl-sec + .section.gl-sec{margin-top:34px}
 .sec-note{font-size:13.5px;color:var(--muted)}
@@ -703,7 +742,7 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .jar-h{display:flex;align-items:flex-start;gap:12px}
 .jar-h > div{flex:1;min-width:0}
 .jar-ic{width:40px;height:40px;border-radius:var(--r-md);display:grid;place-items:center;background:var(--surface-2);color:var(--accent);flex:none}
-.jar h3{margin:0;font-size:16px;font-weight:600}
+.jar h3{margin:0;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jar-h p{margin:2px 0 0;font-size:13px;color:var(--muted)}
 .jar-h .icon-btn{width:32px;height:32px}
 .jar-amt{margin:16px 0 8px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
@@ -713,6 +752,9 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .jar-bar i{display:block;height:100%;border-radius:0;background:linear-gradient(90deg,var(--btn),var(--accent));transition:width .5s cubic-bezier(.2,.7,.2,1)}
 .jar.is-ready .jar-bar i{background:var(--income)}
 .jar.is-ready{border-color:color-mix(in srgb,var(--income) 40%,transparent)}
+.jar.is-closed{border-color:color-mix(in srgb,var(--accent) 38%,var(--line));background:var(--surface-2)}
+.jar.is-closed .jar-bar i{background:var(--muted)}
+.jar.is-closed .jar-meta svg{color:var(--accent)}
 .jar-meta{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-size:13.5px;color:var(--muted)}
 .jar-meta b{color:var(--text);font-weight:600}
 .jar-meta svg{color:var(--income);flex:none}
@@ -733,7 +775,8 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .cool-ring svg{position:relative}
 .cool.is-done{border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
 .cool.is-done .cool-ring{color:var(--income);background:var(--income)}
-.cool-main h3{margin:0;font-size:15.5px;font-weight:600}
+.cool-main{min-width:0}
+.cool-main h3{margin:0;font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cool-main p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
 .cool-main b{color:var(--text);font-weight:600}
 .cool-time{text-align:right}
@@ -746,6 +789,7 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .history summary:hover{color:var(--text)}
 .hist{list-style:none;margin:6px 0 0;padding:0}
 .hist li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px dashed var(--line-2);font-size:14px}
+.hist li > span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hist small{display:block;font-size:12px;color:var(--faint)}
 .h-st{font-size:13px;color:var(--muted);text-align:right}
 .h-dropped{color:var(--income)}
@@ -755,6 +799,9 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .jar-per{margin:12px 0 0!important}
 .jar-per b{color:var(--text)}
 
+/* =========================================================
+   Tổng quan: dự báo, lời nhắc kiểm tra, lịch trả nợ
+   ========================================================= */
 .hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px}
 .hero-act{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:4px}
 .fc-sub{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;max-width:760px}
@@ -762,7 +809,6 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .fc-sub .pill.is-safe{color:#9BE0C2}
 .fc-sub .pill.is-danger{color:#FFB3A5}
 .fc-sub a{color:var(--engrave);text-underline-offset:3px}
-.accounts{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .bal-jar{display:inline-block;margin-top:10px;font-size:13.5px;color:var(--on-note-muted);text-decoration:none;text-underline-offset:3px}
 .bal-jar b{color:var(--on-note);font-weight:600}
 .bal-jar:hover{text-decoration:underline;color:var(--on-note)}
@@ -807,6 +853,7 @@ button.link{background:none;border:0;cursor:pointer;white-space:nowrap}
 .due-m{min-width:0}
 .due-m b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .due-m span{display:block;font-size:12.5px;color:var(--faint);line-height:1.4;overflow-wrap:anywhere}
+.due-item{font-style:normal;display:inline-block;max-width:16em;vertical-align:bottom;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .due-a{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.01em}
 .due-pay{grid-column:2 / -1;justify-self:start}
 .due-pay:empty{display:none}
@@ -816,6 +863,9 @@ button.link{background:none;border:0;cursor:pointer;white-space:nowrap}
 .due.is-over .due-m span{color:var(--negative)}
 .due-list .empty{padding:12px 0}
 
+/* =========================================================
+   Ghi thu chi: quét ảnh bằng AI
+   ========================================================= */
 .scan-strip{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1.5px dashed var(--line-2);border-radius:var(--r-lg);cursor:pointer;transition:border-color .15s,background .15s}
 .scan-strip:hover,.scan-strip.is-over{border-color:var(--accent);background:var(--accent-soft)}
 .scan-strip.is-busy{border-style:solid;border-color:var(--accent);background:var(--accent-soft);cursor:progress}
@@ -830,12 +880,17 @@ button.link{background:none;border:0;cursor:pointer;white-space:nowrap}
 .need-pick > .lbl{color:var(--warn)}
 .need-pick .tiles{outline:1px dashed var(--warn);outline-offset:6px;border-radius:var(--r-md)}
 
+/* ===================== Bổ sung: Review Card, kết quả BNPL 4 khối, sức khỏe ví ===================== */
+/* <select>: tắt mũi tên gốc trên mọi trình duyệt, chỉ giữ chevron tự vẽ; chữ canh giữa theo chiều dọc */
 select.txt{-webkit-appearance:none;-moz-appearance:none;appearance:none;line-height:normal;padding-top:0;padding-bottom:0}
 select.txt::-ms-expand{display:none}
+/* Nút dạng liên kết nằm trong câu (thay cho <u data-pick> cũ để không lồng phần tử bấm được) */
 .linkish{border:0;background:none;padding:0;color:var(--engrave);text-decoration:underline;text-underline-offset:3px;font-weight:500}
 .linkish:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+/* Thiết bị cảm ứng: ẩn gợi ý phím tắt Ctrl+V, Ctrl+Enter */
 @media (hover:none),(max-width:760px){.kbd-hint,.e-hint{display:none!important}}
 
+/* Ô bắt buộc còn thiếu trên Review Card: viền cam */
 .is-missing .txt,.is-missing .chip span,.is-bad .txt{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
 .is-bad .txt{border-color:var(--negative);box-shadow:0 0 0 1px var(--negative)}
 .is-missing .lbl,.is-missing legend{color:var(--warn)}
@@ -849,10 +904,9 @@ select.txt::-ms-expand{display:none}
 .rv-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .rv-tags:empty{display:none}
 .tag{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:var(--r-md);background:var(--surface-2);color:var(--muted);font-size:12px;font-weight:600}
-.tag.is-good{color:var(--income);background:var(--income-soft)}
-.tag.is-warn{color:var(--warn);background:var(--warn-soft)}
 .rv-foot{flex-wrap:wrap}
 
+/* Điểm sức khỏe ví (health.healthScore / 100) */
 .health{--st:var(--income);display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r-md);border:1px solid color-mix(in srgb,var(--st) 40%,transparent);background:color-mix(in srgb,var(--st) 10%,transparent)}
 .health.is-warn{--st:var(--warn)}
 .health.is-danger{--st:var(--negative)}
@@ -862,8 +916,10 @@ select.txt::-ms-expand{display:none}
 .health-t b{display:block;color:var(--text);font-size:14px;font-weight:600}
 .ctx-health{margin-top:16px}
 
+/* Kết quả BNPL — khối 1 */
 .vd-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 28px;flex-wrap:wrap}
 .vd-score .health{min-width:230px}
+/* khối 2: ghi chú dưới biểu đồ */
 .fc-notes{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px;font-size:13.5px;color:var(--muted)}
 .fc-notes li{display:flex;align-items:flex-start;gap:8px}
 .fc-notes svg{flex:none;margin-top:2px;color:var(--faint)}
@@ -873,6 +929,7 @@ select.txt::-ms-expand{display:none}
 .chart .is-min .fc-ann{fill:var(--muted)}
 .tip em.is-negative{color:var(--negative)}
 .ic-dues .ic-more{background:transparent;border:1px dashed var(--line-2)}
+/* khối 3: thẻ hũ tích lũy có thanh trượt */
 .act-jar{cursor:default;align-items:flex-start}
 .act-jar:hover{background:var(--surface);border-color:var(--line)}
 .act-jar .act-t > span{margin-top:6px}
@@ -889,6 +946,7 @@ select.txt::-ms-expand{display:none}
 .act-cond.is-warn{background:var(--warn-soft);color:#FFE0B5}
 .act-cond.is-danger{background:var(--negative-soft);color:#FFC7BC}
 .act-cond b{color:inherit}
+/* khối 4: chi tiết rủi ro thu gọn */
 .risk{margin-top:32px}
 .risk-h{margin:0}
 .risk-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);font-size:15px;font-weight:600;text-align:left}
@@ -896,7 +954,7 @@ select.txt::-ms-expand{display:none}
 .risk-toggle svg{transition:transform .15s;color:var(--faint)}
 .risk-toggle[aria-expanded="true"] svg{transform:rotate(90deg)}
 #riskBody{padding:16px 2px 0}
-.risk-metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:0}
+.risk-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0}
 .risk-metrics div{padding:12px 14px;border-radius:var(--r-md);background:var(--surface-2)}
 .risk-metrics dt{font-size:12.5px;color:var(--muted)}
 .risk-metrics dd{margin:4px 0 0;font-family:var(--display);font-size:22px;font-weight:700}
@@ -910,6 +968,7 @@ select.txt::-ms-expand{display:none}
 .alert b{font-size:14.5px}
 .alert p{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
 
+/* Review Card chi tiêu / thu nhập (trang Ghi thu chi) */
 dialog.rc-modal{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;overflow:auto}
 .rc-modal form{padding:22px 24px 20px}
 .rc-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}

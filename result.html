@@ -46,6 +46,7 @@
     </div>
 
     <div id="res" hidden>
+      <!-- Khối 1: kết luận (health.severity + cashflow.status), điểm sức khỏe, nguyên nhân gốc, lời khuyên Gemini -->
       <section class="verdict" id="verdict" aria-labelledby="vdTitle">
         <div class="vd-top" id="vdTop"></div>
         <div class="vd-main">
@@ -60,6 +61,7 @@
       </section>
 
       <div class="res-grid">
+        <!-- Khối 2: biểu đồ 60 ngày từ cashflow.timeline -->
         <section class="section res-chart" aria-labelledby="chartTitle">
           <div class="sec-head">
             <h2 id="chartTitle">Số dư 60 ngày tới</h2>
@@ -74,6 +76,7 @@
           <div class="item-card" id="itemCard"></div>
         </section>
 
+        <!-- Khối 3: 3 nút quyết định, gọi POST /api/bnpl/confirm -->
         <aside class="res-act" aria-labelledby="actTitle">
           <h2 id="actTitle">Bạn muốn làm gì?</h2>
           <div class="acts" id="acts"></div>
@@ -81,6 +84,7 @@
         </aside>
       </div>
 
+      <!-- Khối 4: chi tiết rủi ro (health.metrics + health.alerts), thu gọn mặc định -->
       <section class="section risk" aria-labelledby="riskToggle">
         <h2 class="risk-h"><button type="button" class="risk-toggle" id="riskToggle" aria-expanded="false" aria-controls="riskBody"></button></h2>
         <div id="riskBody" hidden></div>

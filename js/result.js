@@ -1,3 +1,6 @@
+// Trang Kết quả BNPL: gửi đơn đã duyệt lên POST /api/bnpl/analyze -> { cashflow, health, nudgeMessage }
+// rồi trình bày 4 khối theo tài liệu giao diện trong docs/reference/frontend-api-contract-v3.md: (1) kết luận + điểm sức khỏe + lời khuyên, (2) biểu đồ 60 ngày,
+// (3) 3 nút quyết định gọi POST /api/bnpl/confirm, (4) chi tiết rủi ro thu gọn. Trang này không tự tính kết luận.
 (function (FG) {
   const user = FG.requireAuth();
   if (!user) return;
@@ -19,7 +22,7 @@
   const name = plan.itemName || 'Đơn trả góp';
   let r = null;
   let jarDays = 30;
-  let safeDaily = null;
+  let safeDaily = null; // đ/ngày còn dư an toàn để bỏ vào hũ (null = chưa tải được)
 
   const CAUSE = {
     NONE: 'Không bị thủng ngưỡng an toàn trong 60 ngày tới.',
@@ -27,18 +30,20 @@
     ALREADY_SHORT: 'Ví vốn đã thiếu trước khi mua, đơn mới có thể làm thiếu nặng thêm.',
   };
 
+  // Chữ do engine/Backend sinh ra: đổi ngày ISO và mã ví trả sau sang dạng dễ đọc
   const human = (t) =>
     String(t || '')
       .replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, m, d) => `${d}/${m}/${y}`)
       .replace(/\b[A-Z][A-Z_]{3,}\b/g, (c) => (FG.PROVIDERS.some((p) => p.code === c) ? FG.provider(c) : c))
       .replace(/(\d) VND\b/g, '$1 đ');
 
+  // ---------- Khối 1 ----------
   function renderVerdict() {
     const { cashflow: cf, health } = r;
     const tone = health.severity === 'DANGER' || cf.status === 'DANGER' ? 'danger' : health.severity === 'WARNING' ? 'warning' : 'safe';
     $('verdict').className = 'verdict ' + FG.STATUS[tone].cls;
     const label = { safe: 'Ví an toàn', warning: 'Cần cân nhắc', danger: 'Rủi ro thủng ví' }[tone];
-    $('vdTop').innerHTML = `${FG.statusPill(tone, label)}<span>${FG.esc(name)}, ${FG.esc(FG.provider(plan.provider))} ${plan.selectedTerm} × ${num(plan.amountPerTerm)} đ</span>`;
+    $('vdTop').innerHTML = `${FG.statusPill(tone, label)}<span class="vd-item"><b>${FG.esc(name)}</b><span>, ${FG.esc(FG.provider(plan.provider))} ${plan.selectedTerm} × ${num(plan.amountPerTerm)} đ</span></span>`;
     const fd = cf.firstDeficit;
     if (fd) {
       $('vdTitle').textContent = `Nếu chốt đơn này, ngày ${short(fd.date)} ví thiếu`;
@@ -53,6 +58,7 @@
     $('vdNudge').title = 'Lời khuyên do Gemini viết dựa trên kết quả engine';
   }
 
+  // ---------- Khối 2 ----------
   const chart = FG.charts.forecast($('chart'), $('tip'));
   function renderChart() {
     const cf = r.cashflow;
@@ -90,6 +96,7 @@
     if (cf.maxExtraDeficit > 0) notes.push(`<li class="is-danger">${FG.icon('alert', 16)}<span>Riêng đơn này làm ví thiếu nặng thêm tối đa <b class="num">${money(cf.maxExtraDeficit)}</b>.</span></li>`);
     $('fcNotes').innerHTML = notes.join('');
 
+    // Thẻ món hàng: các kỳ của đơn mới rơi vào 60 ngày tới (sự kiện NEW_DEBT của engine)
     const dues = [];
     tl.forEach((p) => p.events.filter((e) => e.type === 'NEW_DEBT').forEach((e) => dues.push({ date: p.date, amount: -e.amount })));
     const later = plan.selectedTerm - dues.length;
@@ -108,6 +115,7 @@
     });
   }
 
+  // ---------- Khối 3 ----------
   function renderActs() {
     const cf = r.cashflow;
     const jar = cf.savingJarPlan;
@@ -152,6 +160,7 @@
         const daily = Math.ceil(jar.remainingAmount / jarDays);
         $('jarDays').textContent = jarDays;
         $('jarDaily').textContent = money(daily);
+        // Có mức dư an toàn mỗi ngày (safeDaily) thì so trực tiếp; chưa có thì chỉ biết isAffordable ở mức gợi ý
         const ok = safeDaily != null ? safeDaily > 0 && daily <= Math.ceil(safeDaily) : jar.isAffordable && daily <= jar.dailySavingAmount;
         const noSurplus = safeDaily != null ? safeDaily <= 0 : !jar.isAffordable;
         $('jarAfford').className = 'jar-afford' + (ok ? '' : ' is-warn');
@@ -165,6 +174,7 @@
       };
       $('jarRange').addEventListener('input', upd);
       upd();
+      // safeDaily = công thức savingJarPlan của engine: 50% tiền dư tháng (thu − chi cố định − sinh hoạt − nợ đang trả) / 30
       FG.backend
         .dashboard()
         .then(({ profile: p }) => {
@@ -178,14 +188,13 @@
     }
   }
 
+  // ---------- Khối 4 ----------
   function renderRisk() {
     const h = r.health;
     const m = h.metrics;
-    const pct = (v) => (v == null ? 'Chưa có thu nhập' : Math.round(v * 100) + '%');
     $('riskToggle').innerHTML = `<span>Xem chi tiết phân tích rủi ro (${h.alerts.length} cảnh báo)</span>${FG.icon('chevR', 18)}`;
     $('riskBody').innerHTML = `
       <dl class="risk-metrics">
-        <div><dt>Tỷ lệ trả nợ / thu nhập (DSR)</dt><dd class="num">${pct(m.dsr)} <span aria-hidden="true">→</span><span class="sr-only"> lên </span> <b>${pct(m.dsrAfterNewBnpl)}</b></dd></div>
         <div><dt>Số khoản nợ nếu chốt thêm</dt><dd class="num">${m.activeDebtCount} khoản</dd></div>
         <div><dt>Tổng dư nợ còn lại</dt><dd class="num">${money(m.remainingDebtTotal)}</dd></div>
         <div><dt>Thu nhập tháng</dt><dd class="num">${money(m.monthlyIncome)}</dd></div>
@@ -204,6 +213,7 @@
     $('riskBody').hidden = !open;
   });
 
+  // ---------- Quyết định: POST /api/bnpl/confirm (chỉ lúc này mới lưu) ----------
   const done = (msg, href) => {
     FG.check.clear();
     sessionStorage.setItem('fg_flash', msg);
@@ -215,14 +225,17 @@
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
     const decision = b.dataset.act;
+    // "Chốt đơn & Bật nhắc nợ" / hoãn 48 giờ: xin quyền thông báo ngay trong cú bấm
     if (decision !== 'saving_jar') FG.notify.ask();
     const jar = r.cashflow.savingJarPlan;
     $('actErr').textContent = '';
     $('acts').querySelectorAll('[data-act]').forEach((x) => (x.disabled = true));
     try {
       if (decision === 'pending_48h' && chk.cooldownId) {
+        // Món vừa hết 48 giờ: chạy lại đồng hồ cho chính món đó, không tạo bản sao
         await FG.cooldowns.restart(chk.cooldownId);
-        if (!FG.config.USE_MOCK) await FG.api.request('POST', FG.api.path('bnplConfirm'), { userId: FG.backend.userId(), plan, decision: 'pending_48h' });
+        // Báo Backend; gọi thẳng route vì FG.backend.confirmBnpl sẽ ghi thêm một bản sao món chờ trên máy
+        if (FG.backend.isRemote()) await FG.api.request('POST', '/api/bnpl/confirm', { userId: FG.backend.userId(), plan, decision: 'pending_48h' });
       } else {
         const opts =
           decision === 'saving_jar'
@@ -246,6 +259,7 @@
     }
   });
 
+  // ---------- Khởi động: POST /api/bnpl/analyze ----------
   async function run() {
     $('loading').hidden = false;
     $('loadErr').hidden = true;

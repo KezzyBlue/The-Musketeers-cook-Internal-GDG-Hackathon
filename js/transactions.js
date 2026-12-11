@@ -1,3 +1,4 @@
+// Trang Sổ giao dịch: lọc theo tháng hoặc cả năm (đi qua nhiều năm) / loại / danh mục / từ khóa, sửa, xóa, xuất CSV
 (function (FG) {
   const user = FG.requireAuth();
   if (!user) return;
@@ -6,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const num = FG.fmt.num;
   const params = new URLSearchParams(location.search);
+  // period: 'YYYY-MM' (một tháng) hoặc 'YYYY' (cả năm)
   const f = {
     period: /^\d{4}$/.test(params.get('year') || '') ? params.get('year') : /^\d{4}-\d{2}$/.test(params.get('month') || '') ? params.get('month') : FG.month.current(),
     type: 'all',
@@ -15,12 +17,13 @@
   let txs = [];
   const isYear = (p) => p.length === 4;
   const periodLabel = (p) => (isYear(p) ? 'Năm ' + p : FG.month.label(p));
+  // Giới hạn đi lại: từ tháng 1 của năm có giao dịch sớm nhất, đến tháng muộn nhất (có thể là tháng tương lai đã ghi trước)
   function bounds() {
     const cur = FG.month.current();
     let lo = cur;
     let hi = cur;
     txs.forEach((t) => {
-      if (!t.date) return;
+      if (!t.date) return; // bản ghi thiếu ngày: bỏ qua, không làm hỏng khoảng tháng
       const m = t.date.slice(0, 7);
       if (m < lo) lo = m;
       if (m > hi) hi = m;
@@ -39,6 +42,8 @@
     const label = { expense: 'Khoản chi', income: 'Khoản thu' };
     let html = '<option value="all">Mọi danh mục</option>';
     groups.forEach((g) => {
+      // Danh mục tự tạo đã xóa không còn trong danh sách chọn, nhưng còn giao dịch thì vẫn cho lọc
+      // ("Khác" đã có sẵn trong FG.CATEGORIES nên không thêm lần nữa)
       const old = FG.customCategories.filter((c) => c.hidden && c.type === g && txs.some((t) => t.category === c.id));
       html += `<optgroup label="${label[g]}">` + [...FG.CATEGORIES[g], ...old].map((c) => `<option value="${FG.esc(c.id)}">${FG.esc(c.name)}</option>`).join('') + '</optgroup>';
     });
@@ -47,6 +52,7 @@
     $('catFilter').value = f.category;
   }
 
+  // Bỏ dấu để tìm "pho" vẫn ra "Phở"
   const fold = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
   function mark(text) {
     const q = fold(f.q.trim());
@@ -104,6 +110,7 @@
     $('ledger').innerHTML = Object.keys(days)
       .sort((a, b) => b.localeCompare(a))
       .map((d) => {
+        // Xem cả năm: chèn tiêu đề mỗi tháng
         let head = '';
         if (year && d.slice(0, 7) !== lastMonth) {
           lastMonth = d.slice(0, 7);
@@ -139,6 +146,7 @@
     render();
   }
 
+  // ----- Sự kiện -----
   function setPeriod(p) {
     f.period = p;
     history.replaceState(null, '', (isYear(p) ? '?year=' : '?month=') + p);
@@ -155,6 +163,7 @@
     if (next >= b.lo && next <= b.hi) setPeriod(next);
   };
 
+  // ----- Bộ chọn tháng / năm -----
   let popYear = Number(f.period.slice(0, 4));
   function renderPop() {
     const b = bounds();
@@ -266,8 +275,8 @@
       return;
     }
     const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-    const rows = [['Ngày', 'Loại', 'Danh mục', 'Tài khoản', 'Ghi chú', 'Số tiền']].concat(
-      list.map((t) => [t.date, t.type === 'income' ? 'Thu' : 'Chi', FG.cat(t.category).name, FG.account(t.account).name, t.note || '', (t.type === 'income' ? '' : '-') + t.amount])
+    const rows = [['Ngày', 'Loại', 'Danh mục', 'Ghi chú', 'Số tiền']].concat(
+      list.map((t) => [t.date, t.type === 'income' ? 'Thu' : 'Chi', FG.cat(t.category).name, t.note || '', (t.type === 'income' ? '' : '-') + t.amount])
     );
     const csv = '﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n');
     const a = document.createElement('a');

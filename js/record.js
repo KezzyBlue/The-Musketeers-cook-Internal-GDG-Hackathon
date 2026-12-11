@@ -1,3 +1,4 @@
+// Trang Ghi thu chi (thêm mới, hoặc sửa khi có ?id=)
 (function (FG) {
   const user = FG.requireAuth();
   if (!user) return;
@@ -17,13 +18,11 @@
   const state = {
     type: 'expense',
     category: { expense: 'food', income: 'salary' },
-    account: 'cash',
   };
   try {
     const l = JSON.parse(localStorage.getItem(LAST_KEY)) || {};
     if (l.type === 'income' || l.type === 'expense') state.type = l.type;
     if (l.category) Object.assign(state.category, l.category);
-    if (FG.ACCOUNTS.some((a) => a.id === l.account)) state.account = l.account;
   } catch (e) {}
 
   let txs = [];
@@ -31,16 +30,10 @@
   const digits = (s) => String(s || '').replace(/\D/g, '');
   const amountValue = () => Number(digits(amountInput.value)) || 0;
 
-  function renderAccounts() {
-    const b = FG.calc.balances(user, txs);
-    $('accRow').innerHTML = FG.ACCOUNTS.map(
-      (a) => `<label class="tile"><input type="radio" name="account" value="${a.id}"${a.id === state.account ? ' checked' : ''}>
-        <span><span class="a-name">${FG.icon(a.icon, 16)}${a.name}</span><span class="a-bal num${b[a.id] < 0 ? ' is-negative' : ''}">Còn ${b[a.id] < 0 ? '−' : ''}${num(Math.abs(b[a.id]))} đ</span></span></label>`
-    ).join('');
-  }
-
+  // ----- Danh mục -----
   function renderCategories() {
     let cats = FG.CATEGORIES[state.type];
+    // Đang sửa giao dịch thuộc "Khác" hoặc danh mục tự tạo đã xóa: vẫn hiện danh mục đó để không bị đổi ngầm
     if (editing && editing.type === state.type && !cats.some((c) => c.id === editing.category))
       cats = [...cats, FG.cat(editing.category)];
     if (!cats.some((c) => c.id === state.category[state.type])) state.category[state.type] = cats[0].id;
@@ -49,6 +42,7 @@
         .map((c) => {
           const tile = `<label class="tile"><input type="radio" name="category" value="${FG.esc(c.id)}"${c.id === state.category[state.type] ? ' checked' : ''}>
           <span><i style="background:color-mix(in srgb,${c.color} 24%,transparent);color:${c.color}">${FG.icon(c.icon, 17)}</i><span class="t-name">${FG.esc(c.name)}</span></span></label>`;
+          // Danh mục tự tạo: thêm nút sửa nằm cạnh ô chọn
           return c.custom && !c.hidden
             ?`<div class="tile-wrap">${tile}<button class="tile-edit" type="button" data-edit="${FG.esc(c.id)}" aria-label="Sửa danh mục ${FG.esc(c.name)}">${FG.icon('edit', 15)}</button></div>`
             : tile;
@@ -57,6 +51,7 @@
       `<button class="tile-add" type="button" id="catAdd">${FG.icon('plus', 17)}<span>Thêm danh mục</span></button>`;
   }
 
+  // ----- Tạo / sửa danh mục -----
   const cm = { editing: null, icon: 'cart', color: FG.CAT_COLORS[0] };
   const modal = $('catModal');
   $('catClose').innerHTML = FG.icon('x', 18);
@@ -136,7 +131,7 @@
   $('catClose').addEventListener('click', closeCatModal);
   $('catCancel').addEventListener('click', closeCatModal);
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeCatModal();
+    if (e.target === modal) closeCatModal(); // bấm ra nền tối
   });
   modal.addEventListener('close', () => {
     const btn = cm.editing ? $('catGrid').querySelector(`[data-edit="${CSS.escape(cm.editing.id)}"]`) : $('catGrid').querySelector('input:checked');
@@ -199,7 +194,6 @@
     const inc = type === 'income';
     $('amountSign').textContent = inc ? '+' : '−';
     $('amountLabel').textContent = inc ? 'Số tiền thu' : 'Số tiền chi';
-    $('accLegend').textContent = inc ? 'Nhận vào' : 'Trả từ';
     $('note').placeholder = inc ? 'Ví dụ: Lương part-time tháng này' : 'Ví dụ: Cơm trưa với nhóm';
     $('saveBtn').textContent = editing ? 'Lưu thay đổi' : inc ? 'Lưu khoản thu' : 'Lưu khoản chi';
     renderCategories();
@@ -208,6 +202,7 @@
     paintDebtPick();
   }
 
+  // ----- Số tiền: tự thu nhỏ cỡ chữ khi số dài -----
   const meas = document.createElement('canvas').getContext('2d');
   function fitAmount() {
     amountInput.style.fontSize = '';
@@ -236,6 +231,7 @@
     else amountInput.removeAttribute('aria-invalid');
   }
 
+  // ----- Ngày -----
   function renderDateLabel() {
     const d = $('date').value || FG.date.today();
     const dt = FG.date.parse(d);
@@ -244,6 +240,7 @@
     $('eDate').textContent = (lab.includes(',') ? lab.split(',')[0] : lab) + ', ' + dd;
   }
 
+  // ----- Sự kiện -----
   form.querySelectorAll('[role=radio]').forEach((b) => b.addEventListener('click', () => setType(b.dataset.type)));
   form.querySelector('[role=radiogroup]').addEventListener('keydown', (e) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -268,12 +265,14 @@
     $('catField').classList.remove('need-pick');
     paintDebtPick();
   });
+  // Ghi tay khoản "Trả nợ / Trả góp": chọn khoản nợ đang trả để gửi kèm linkedBnplCartId
   const isDebtPay = () => !editing && state.type === 'expense' && state.category.expense === 'installment';
   function paintDebtPick() {
     $('debtWrap').hidden = !isDebtPay();
     if (isDebtPay() && !$('debtSel').options.length) fillDebts($('debtSel'), amountValue());
   }
 
+  // ----- Quét ảnh hóa đơn / biến động số dư: POST /api/ocr/extract (mode "expense" | "income") -> Review Card -----
   $('scanIc').innerHTML = FG.icon('scan', 22);
   let scanning = false;
   const toDataURL = (blob) =>
@@ -296,6 +295,7 @@
       try {
         const img = await FG.image.compress(file);
         const small = await FG.image.compress(file, 360, 0.72);
+        // chỉ dùng blob (gửi đi, đổi sang data URL): bỏ ngay object URL để không rò bộ nhớ
         URL.revokeObjectURL(img.url);
         URL.revokeObjectURL(small.url);
         const res = await FG.backend.ocrExtract(img.blob, state.type, (file.name || 'image').replace(/\.\w+$/, '') + '.jpg');
@@ -312,6 +312,7 @@
     { enabled: () => !document.querySelector('dialog[open]'), pasteBtn: $('pasteBtn') }
   );
 
+  // ----- Review Card 2 (chi tiêu) & 3 (thu nhập) -----
   const EXPENSE_ERRORS = {
     NOT_A_DEDUCTION: 'Ảnh này không phải giao dịch trừ tiền (có thể là tiền vào hoặc đơn BNPL chưa trừ tiền).',
     MISSING_AMOUNT: 'Không đọc được số tiền. Vui lòng nhập số tiền bị trừ.',
@@ -325,11 +326,10 @@
   const rc = { mode: 'expense', data: {}, serverReason: null, override: false };
   const rcModal = $('rcModal');
   $('rcClose').innerHTML = FG.icon('x', 18);
-  $('rcPay').innerHTML = FG.PAYMENT_METHODS.map((p) => `<label class="chip"><input type="radio" name="rcPay" value="${p.code}"><span>${p.name}</span></label>`).join('');
   FG.money.bind($('rcAmount'), () => ((rc.serverReason = null), paintReview()));
   ['rcDate', 'rcTime', 'rcRef', 'rcParty'].forEach((id) => $(id).addEventListener('input', () => ((rc.serverReason = null), paintReview())));
-  $('rcPay').addEventListener('change', () => ((rc.serverReason = null), paintReview()));
   $('rcDate').max = FG.date.today();
+  // Gemini nhận nhầm loại ảnh: người dùng tự xác nhận đây là khoản chi/thu thật để nhập tiếp
   $('rcOverride').addEventListener('change', (e) => {
     rc.override = e.target.checked;
     rc.serverReason = null;
@@ -344,6 +344,7 @@
   $('rcCancel').addEventListener('click', closeReview);
 
   const rcCategory = () => ($('rcCats').querySelector('input:checked') || {}).value || null;
+  // JSON gửi lên Backend, đúng tên trường của expenseSchema / incomeSchema
   function reviewJson() {
     const base = {
       amount: FG.money.parse($('rcAmount').value) || null,
@@ -352,9 +353,10 @@
       transactionId: $('rcRef').value.trim() || null,
     };
     if (rc.mode === 'expense')
-      return { isDeduction: !!rc.data.isDeduction || rc.override, ...base, merchant: $('rcParty').value.trim() || null, category: rcCategory(), paymentMethod: ($('rcPay').querySelector('input:checked') || {}).value || null };
+      return { isDeduction: !!rc.data.isDeduction || rc.override, ...base, merchant: $('rcParty').value.trim() || null, category: rcCategory(), paymentMethod: rc.data.paymentMethod || 'OTHER' };
     return { isIncome: !!rc.data.isIncome || rc.override, ...base, sender: $('rcParty').value.trim() || null, incomeCategory: rcCategory() };
   }
+  // Lỗi hiện tại: chi tiêu chạy đúng parseExpenseOcr của Backend (FG.engine), thu nhập theo luật của /transactions/income
   function reviewReason(j) {
     if (rc.serverReason) return rc.serverReason;
     if (rc.mode === 'expense') {
@@ -363,6 +365,7 @@
     }
     if (!j.isIncome) return 'NOT_AN_INCOME';
     if (!(j.amount > 0)) return 'MISSING_AMOUNT';
+    // Ngày thu nhập: cùng luật với chi tiêu (parseExpenseOcr)
     const d = j.transactionDate;
     if (!d) return 'MISSING_DATE';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || FG.date.iso(FG.date.parse(d)) !== d) return 'INVALID_DATE';
@@ -386,11 +389,13 @@
     const msg = rc.mode === 'income' && reason === 'MISSING_AMOUNT' ? 'Không đọc được số tiền. Vui lòng nhập số tiền nhận được.' : EXPENSE_ERRORS[reason] || reason;
     $('rcBanner').innerHTML = reason ? `${FG.icon('alert', 18)}<span>${msg}</span>` : '';
     $('rcSave').disabled = !!reason || !j.amount;
+    // Danh mục "Trả nợ / Trả góp": chọn khoản nợ đang trả (activeDebts) -> linkedBnplCartId
     const isDebt = rc.mode === 'expense' && j.category === 'Trả nợ / Trả góp';
     $('rcDebtWrap').hidden = !isDebt;
     if (isDebt && !$('rcDebt').options.length) fillDebts($('rcDebt'), j.amount);
     $('rcCatHint').textContent = j[rc.mode === 'expense' ? 'category' : 'incomeCategory'] ? '' : '(AI chưa đoán được, chọn giúp 1 danh mục)';
   }
+  // Khoản nợ đang trả (activeDebts của GET /api/dashboard), dùng chung cho Review Card và form nhập tay
   let debtList = null;
   async function fillDebts(sel, amount) {
     sel.innerHTML = '<option value="">Đang tải khoản nợ…</option>';
@@ -401,6 +406,7 @@
       list.map((d) => `<option value="${FG.esc(d.id)}">${FG.esc(d.itemName || FG.provider(d.provider))} · ${FG.esc(FG.provider(d.provider))}, còn ${d.remainingTerms}/${d.selectedTerm} kỳ × ${num(d.amountPerTerm)} đ</option>`).join('');
     pickDebt(sel, amount);
   }
+  // tự chọn khoản có tiền mỗi kỳ khớp số tiền đang nhập
   async function pickDebt(sel, amount) {
     const hit = debtList && (await debtList).find((d) => d.amountPerTerm === amount);
     if (hit) sel.value = String(hit.id);
@@ -410,7 +416,10 @@
     const d = res.data || {};
     rc.mode = res.mode === 'income' ? 'income' : 'expense';
     rc.data = d;
-    rc.serverReason = null;
+    rc.serverReason =
+      rc.mode === 'expense' && res.parseCheck && !res.parseCheck.ok
+        ? res.parseCheck.reason
+        : null;
     rc.override = false;
     const inc = rc.mode === 'income';
     $('rcTitle').textContent = inc ? 'Kiểm tra khoản thu' : 'Kiểm tra khoản chi';
@@ -424,8 +433,7 @@
     $('rcDate').value = d.transactionDate || '';
     $('rcTime').value = d.transactionTime || '';
     $('rcRef').value = d.transactionId || '';
-    $('rcPayField').hidden = inc;
-    $('rcPay').querySelectorAll('input').forEach((i) => (i.checked = i.value === (d.paymentMethod || FG.accountPayment(state.account))));
+    // Thẻ danh mục 1 chạm: đúng enum của schema.ts, tự chọn danh mục Gemini đoán
     const picked = inc ? d.incomeCategory : d.category;
     const cats = FG.CATEGORIES[rc.mode].filter((c) => !c.custom);
     $('rcCats').innerHTML = cats
@@ -436,6 +444,7 @@
       .join('');
     $('rcDebt').innerHTML = '';
     $('rcErr').textContent = '';
+    // lỗi parseCheck do Backend trả kèm kết quả OCR được hiện ngay (paintReview tính lại khi người dùng sửa)
     paintReview();
     rcModal.showModal();
     (res.parseCheck && !res.parseCheck.ok && FIELD_OF[res.parseCheck.reason] === 'transactionDate' ? $('rcDate') : $('rcAmount')).focus();
@@ -450,12 +459,13 @@
     $('rcErr').textContent = '';
     try {
       if (rc.mode === 'expense')
-        await FG.backend.saveExpense(j, { linkedBnplCartId: j.category === 'Trả nợ / Trả góp' ? $('rcDebt').value : null, note: j.merchant || '', account: FG.paymentAccount(j.paymentMethod) });
-      else await FG.backend.saveIncome(j, { note: j.sender || '', account: state.account });
+        await FG.backend.saveExpense(j, { linkedBnplCartId: j.category === 'Trả nợ / Trả góp' ? $('rcDebt').value : null, note: j.merchant || '' });
+      else await FG.backend.saveIncome(j, { note: j.sender || '' });
       closeReview();
       FG.toast('Đã ghi nhận thành công');
       await refresh();
     } catch (err) {
+      // 400 { ok:false, reason } hoặc 409 trùng giao dịch: hiện đúng lỗi lên thẻ
       if (err.reason) {
         rc.serverReason = err.reason;
         paintReview();
@@ -463,7 +473,6 @@
       btn.disabled = false;
     }
   });
-  $('accRow').addEventListener('change', (e) => (state.account = e.target.value));
   $('date').addEventListener('change', renderDateLabel);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !document.querySelector('dialog[open]')) {
@@ -486,7 +495,6 @@
       type: state.type,
       amount,
       category: state.category[state.type],
-      account: state.account,
       date,
       note: $('note').value.trim(),
     };
@@ -499,16 +507,19 @@
         location.href = 'transactions.html?month=' + date.slice(0, 7);
         return;
       }
-      const extra = { note: data.note, account: data.account, category: data.category, linkedBnplCartId: isDebtPay() ? $('debtSel').value : null };
+      // Ghi mới đi qua đúng API Backend: POST /api/transactions/expense | income
+      // Ghi chú gửi kèm vào merchant / sender để còn trên database
+      const extra = { note: data.note, category: data.category, linkedBnplCartId: isDebtPay() ? $('debtSel').value : null };
       const res =
         state.type === 'income'
-          ? await FG.backend.saveIncome({ isIncome: true, amount, sender: null, incomeCategory: FG.schemaCategory(data.category), transactionDate: date, transactionTime: null, transactionId: null }, extra)
-          : await FG.backend.saveExpense({ isDeduction: true, amount, category: FG.schemaCategory(data.category), paymentMethod: FG.accountPayment(data.account), transactionDate: date, transactionTime: null, transactionId: null }, extra);
-      localStorage.setItem(LAST_KEY, JSON.stringify({ type: state.type, category: state.category, account: state.account }));
+          ? await FG.backend.saveIncome({ isIncome: true, amount, sender: data.note || null, incomeCategory: FG.schemaCategory(data.category), transactionDate: date, transactionTime: null, transactionId: null }, extra)
+          : await FG.backend.saveExpense({ isDeduction: true, amount, merchant: data.note || null, category: FG.schemaCategory(data.category), paymentMethod: 'OTHER', transactionDate: date, transactionTime: null, transactionId: null }, extra);
+      localStorage.setItem(LAST_KEY, JSON.stringify({ type: state.type, category: state.category }));
+      // Giữ loại, danh mục, ngày để ghi tiếp khoản sau cho nhanh
       setAmount(0);
       $('note').value = '';
       if (extra.linkedBnplCartId) {
-        debtList = null;
+        debtList = null; // số kỳ còn lại vừa đổi
         $('debtSel').innerHTML = '';
         paintDebtPick();
       }
@@ -523,6 +534,7 @@
     }
   });
 
+  // ----- Đã ghi hôm nay -----
   function renderToday(flashId) {
     const today = FG.date.today();
     const list = txs.filter((t) => t.date === today);
@@ -549,15 +561,16 @@
 
   async function refresh(flashId) {
     txs = await FG.tx.list();
-    renderAccounts();
     renderToday(flashId);
   }
 
+  // ----- Khởi tạo -----
   async function init() {
     $('date').value = FG.date.today();
-    $('date').max = FG.date.today();
+    $('date').max = FG.date.today(); // Backend (parseExpenseOcr) không nhận ngày trong tương lai
     await FG.categories.ready;
     txs = await FG.tx.list();
+    // record.html?type=income|expense (nút "Nạp / Nhận tiền", "Ghi khoản chi" ở Tổng quan)
     const qType = new URLSearchParams(location.search).get('type');
     if (!editId && (qType === 'income' || qType === 'expense')) state.type = qType;
 
@@ -575,7 +588,6 @@
         $('cancelBtn').hidden = false;
         $('cancelBtn').href = 'transactions.html?month=' + t.date.slice(0, 7);
         state.category[t.type] = t.category;
-        state.account = t.account;
         state.type = t.type;
         $('date').value = t.date;
         $('note').value = t.note || '';
@@ -588,7 +600,6 @@
       }
     }
     setType(state.type);
-    renderAccounts();
     renderToday();
     renderDateLabel();
     if (editing) setAmount(editing.amount);

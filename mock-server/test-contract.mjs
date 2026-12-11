@@ -1,3 +1,7 @@
+// Kiểm thử hợp đồng 7 API tài chính (đường dẫn, JSON và mã lỗi của src/app/api).
+//   node mock-server/test-contract.mjs                       -> tự chạy mock-server ở cổng 3999 với dữ liệu tạm
+//   API=http://localhost:3001 USER_ID=1 node mock-server/test-contract.mjs  -> chạy cùng bộ test với Backend thật
+// Tên tệp ảnh chọn tình huống của mock (Backend thật đọc nội dung ảnh, nên các test OCR theo tên tệp chỉ chạy với mock).
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -107,6 +111,7 @@ try {
   const exp = { isDeduction: true, amount: 45000, merchant: 'Cơm tấm', category: 'Ăn uống', paymentMethod: 'MOMO', transactionDate: today, transactionTime: '12:15', transactionId: 'MM' + uniq };
   r = await call('POST', '/api/transactions/expense', { userId: USER_ID, ocrJson: exp });
   check('200 { ok, expense }', r.status === 200 && r.data.ok === true && r.data.expense, r);
+  const savedExp = r.data && r.data.expense;
   r = await call('POST', '/api/transactions/expense', { userId: USER_ID, ocrJson: exp });
   check('trùng transactionId -> 409', r.status === 409, r);
   for (const [patch, reason] of [[{ isDeduction: false }, 'NOT_A_DEDUCTION'], [{ amount: null }, 'MISSING_AMOUNT'], [{ transactionDate: null }, 'MISSING_DATE'], [{ transactionDate: '2026-13-45' }, 'INVALID_DATE'], [{ transactionDate: plus(3) }, 'FUTURE_DATE']]) {
@@ -125,6 +130,7 @@ try {
   const inc = { isIncome: true, amount: 500000, sender: 'NGUYEN THI HOA', incomeCategory: 'Gia đình trợ cấp', transactionDate: today, transactionTime: '08:30', transactionId: 'FT' + uniq };
   r = await call('POST', '/api/transactions/income', { userId: USER_ID, incomeJson: inc });
   check('200 { ok, income }', r.status === 200 && r.data.ok && r.data.income, r);
+  const savedInc = r.data && r.data.income;
   r = await call('POST', '/api/transactions/income', { userId: USER_ID, incomeJson: inc });
   check('trùng -> 409', r.status === 409, r);
   r = await call('POST', '/api/transactions/income', { userId: USER_ID, incomeJson: { ...inc, isIncome: false, transactionId: 'N' + uniq } });
@@ -153,6 +159,27 @@ try {
   check('thiếu userId -> 400', r.status === 400, r);
   r = await call('GET', '/api/khong-co');
   check('API lạ -> 404 JSON', r.status === 404 && r.data && r.data.error, r);
+
+  console.log('\n8. GET /api/transactions, PATCH | DELETE /api/transactions/expense|income');
+  const bal = async () => (await call('GET', '/api/dashboard?userId=' + encodeURIComponent(USER_ID))).data.profile.currentBalance;
+  r = await call('GET', '/api/transactions?userId=' + encodeURIComponent(USER_ID));
+  check('200 { ok, expenses, incomes } có khoản vừa ghi', r.status === 200 && r.data.expenses.some((x) => String(x.id) === String(savedExp.id)) && r.data.incomes.some((x) => String(x.id) === String(savedInc.id)), r.status);
+  const eUrl = '/api/transactions/expense?id=' + encodeURIComponent(savedExp.id);
+  let b0 = await bal();
+  r = await call('PATCH', eUrl, { userId: USER_ID, amount: 50000, category: 'Cà phê', transactionDate: today, merchant: 'Cà phê sửa' });
+  check('PATCH chi 45.000 -> 50.000: 200, số dư giảm 5.000', r.status === 200 && r.data.expense.amount === 50000 && (await bal()) === b0 - 5000, r);
+  r = await call('PATCH', eUrl, { userId: USER_ID, amount: 0, category: 'Cà phê', transactionDate: today });
+  check('PATCH amount 0 -> 400', r.status === 400, r);
+  r = await call('PATCH', eUrl, { userId: USER_ID, amount: 1000, category: 'Không có', transactionDate: today });
+  check('PATCH danh mục lạ -> 400', r.status === 400, r);
+  b0 = await bal();
+  r = await call('DELETE', eUrl + '&userId=' + encodeURIComponent(USER_ID));
+  check('DELETE chi: 200, số dư cộng lại 50.000', r.status === 200 && (await bal()) === b0 + 50000, r);
+  r = await call('DELETE', eUrl + '&userId=' + encodeURIComponent(USER_ID));
+  check('DELETE lần 2 -> 404', r.status === 404, r);
+  b0 = await bal();
+  r = await call('DELETE', '/api/transactions/income?id=' + encodeURIComponent(savedInc.id) + '&userId=' + encodeURIComponent(USER_ID));
+  check('DELETE thu: 200, số dư trừ đi 500.000', r.status === 200 && (await bal()) === b0 - 500000, r);
 } catch (e) {
   fails.push('Lỗi chạy test: ' + e.stack);
 } finally {
