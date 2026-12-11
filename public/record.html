@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ghi thu chi trong vài giây và xem trước số dư 30 ngày tới, để biết ngày nào tiền xuống thấp nhất.">
+  <meta name="theme-color" content="#090E1B">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FinGuard">
+  <meta property="og:title" content="FinGuard: biết trước ngày nào tiền xuống thấp nhất">
+  <meta property="og:description" content="Ghi thu chi trong vài giây và xem trước số dư 30 ngày tới, để biết ngày nào tiền xuống thấp nhất.">
+  <meta property="og:image" content="https://tsasgra.github.io/demo_website/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Biểu đồ số dư 30 ngày tới của FinGuard, đánh dấu ngày tiền xuống thấp nhất">
+  <meta property="og:locale" content="vi_VN">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Ghi thu chi · FinGuard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Big+Shoulders+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body data-page="record">
+  <header class="topbar" id="topbar"></header>
+
+  <main>
+    <div class="page-head">
+      <div>
+        <h1 id="pageTitle">Ghi thu chi</h1>
+        <p id="pageSub">Nhập một khoản tiền vừa vào hoặc vừa ra.</p>
+      </div>
+    </div>
+
+    <div class="rec-grid">
+      <form class="panel entry" id="entryForm" data-type="expense" novalidate aria-labelledby="pageTitle">
+        <div class="note">
+          <svg class="note-art" id="noteArt" aria-hidden="true"></svg>
+          <div class="e-note">
+            <div class="e-top">
+              <div class="seg on-note" role="radiogroup" aria-label="Loại giao dịch">
+                <button type="button" role="radio" data-type="expense" aria-checked="true">Khoản chi</button>
+                <button type="button" role="radio" data-type="income" aria-checked="false" tabindex="-1">Khoản thu</button>
+              </div>
+              <span class="e-date" id="eDate"></span>
+            </div>
+            <label class="e-label" for="amount" id="amountLabel">Số tiền chi</label>
+            <div class="e-amount num">
+              <span class="e-sign" id="amountSign" aria-hidden="true">−</span>
+              <input id="amount" inputmode="numeric" autocomplete="off" placeholder="0" aria-describedby="amountErr">
+              <span class="e-cur" aria-hidden="true">đ</span>
+            </div>
+            <p class="e-err" id="amountErr" aria-live="polite"></p>
+            <div class="quick" id="quick" role="group" aria-label="Chọn nhanh số tiền"></div>
+          </div>
+        </div>
+
+        <div class="e-body">
+          <div class="scan-strip" id="scanStrip" tabindex="0" role="button" aria-labelledby="scanTitle" aria-describedby="scanHint">
+            <span class="scan-ic" id="scanIc"></span>
+            <span class="scan-t"><b id="scanTitle">Quét ảnh hóa đơn hoặc biến động số dư</b><span id="scanHint">AI điền sẵn số tiền, ngày, nguồn tiền và gợi ý danh mục để bạn duyệt lại. <span class="kbd-hint">Dán bằng <kbd>Ctrl</kbd>+<kbd>V</kbd> hoặc bấm</span><span class="touch-hint">Chạm</span> để chọn ảnh.</span></span>
+          </div>
+          <button type="button" class="btn btn-ghost paste-btn" id="pasteBtn"></button>
+          <p class="err" id="scanErr" aria-live="polite"></p>
+          <fieldset class="field" id="catField">
+            <legend class="lbl">Danh mục</legend>
+            <div class="tiles" id="catGrid"></div>
+          </fieldset>
+          <label class="field" id="debtWrap" hidden><span class="lbl">Trả cho khoản nợ nào?</span><select class="txt" id="debtSel"></select></label>
+          <fieldset class="field">
+            <legend class="lbl" id="accLegend">Trả từ</legend>
+            <div class="accs" id="accRow"></div>
+          </fieldset>
+          <div class="e-two field">
+            <label><span class="lbl">Ngày</span><input class="txt" type="date" id="date"></label>
+            <label><span class="lbl">Ghi chú</span><input class="txt" id="note" maxlength="80" autocomplete="off" placeholder="Ví dụ: Cơm trưa với nhóm"></label>
+          </div>
+          <div class="e-foot">
+            <button class="btn btn-danger" type="button" id="deleteBtn" hidden>Xóa giao dịch</button>
+            <a class="btn btn-ghost" id="cancelBtn" href="transactions.html" hidden>Hủy sửa</a>
+            <span class="e-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> để lưu</span>
+            <button class="btn btn-primary btn-lg" type="submit" id="saveBtn">Lưu khoản chi</button>
+          </div>
+        </div>
+      </form>
+
+      <aside class="panel today" aria-labelledby="todayTitle">
+        <div class="sec-head">
+          <h2 id="todayTitle">Đã ghi hôm nay</h2>
+          <a class="link" href="transactions.html">Xem tất cả</a>
+        </div>
+        <dl class="t-sum">
+          <div><dt>Thu</dt><dd class="num is-income" id="todayIn">0 đ</dd></div>
+          <div><dt>Chi</dt><dd class="num" id="todayOut">0 đ</dd></div>
+        </dl>
+        <ul class="rows" id="todayList"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <dialog class="modal cat-modal" id="catModal" aria-labelledby="catModalTitle">
+    <form method="dialog" id="catForm" novalidate>
+      <div class="cm-head">
+        <h2 id="catModalTitle">Danh mục chi mới</h2>
+        <button class="icon-btn" type="button" id="catClose" aria-label="Đóng"></button>
+      </div>
+      <div class="cm-preview" aria-hidden="true"><i id="cmPrevIc"></i><span id="cmPrevName"></span></div>
+      <div class="field">
+        <label class="lbl" for="catName">Tên danh mục</label>
+        <input class="txt" id="catName" maxlength="24" autocomplete="off" placeholder="Ví dụ: Cà phê, Gửi xe, Quỹ lớp" aria-describedby="catNameErr">
+        <p class="err" id="catNameErr" aria-live="polite"></p>
+      </div>
+      <fieldset class="field">
+        <legend class="lbl">Biểu tượng</legend>
+        <div class="cm-icons" id="cmIcons"></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="lbl">Màu</legend>
+        <div class="cm-colors" id="cmColors"></div>
+      </fieldset>
+      <div class="modal-actions cm-actions">
+        <button class="btn btn-danger" type="button" id="catDelete" hidden>Xóa danh mục</button>
+        <button class="btn btn-ghost" type="button" id="catCancel">Hủy</button>
+        <button class="btn btn-primary" type="submit" id="catSave">Lưu danh mục</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Review Card 2 (chi tiêu, expenseSchema) và 3 (thu nhập, incomeSchema): duyệt dữ liệu AI đọc trước khi lưu -->
+  <dialog class="modal rc-modal" id="rcModal" aria-labelledby="rcTitle">
+    <form method="dialog" id="rcForm" novalidate>
+      <div class="rc-head">
+        <h2 id="rcTitle">Kiểm tra khoản chi</h2>
+        <button class="icon-btn" type="button" id="rcClose" aria-label="Đóng"></button>
+      </div>
+      <p class="rv-banner" id="rcBanner" role="alert" hidden></p>
+      <label class="rc-override" id="rcOverrideWrap" hidden><input type="checkbox" id="rcOverride"><span id="rcOverrideTxt">Tôi xác nhận đây là khoản chi thật</span></label>
+      <figure class="rc-shot" id="rcShot"></figure>
+      <div class="rc-grid">
+        <label class="rc-amount wide" data-f="amount"><span class="lbl">Số tiền</span><input class="txt num" id="rcAmount" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+        <label class="wide"><span class="lbl" id="rcPartyLbl">Nơi chi tiền</span><input class="txt" id="rcParty" maxlength="80" autocomplete="off"></label>
+        <label data-f="transactionDate"><span class="lbl">Ngày giao dịch</span><input class="txt" type="date" id="rcDate"></label>
+        <label><span class="lbl">Giờ</span><input class="txt" type="time" id="rcTime"></label>
+        <label class="wide"><span class="lbl">Mã giao dịch <small>(dùng để lọc trùng)</small></span><input class="txt" id="rcRef" maxlength="60" autocomplete="off"></label>
+      </div>
+      <fieldset class="field" id="rcPayField">
+        <legend class="lbl">Nguồn tiền</legend>
+        <div class="chips" id="rcPay"></div>
+      </fieldset>
+      <fieldset class="field">
+        <legend class="lbl">Danh mục <small id="rcCatHint"></small></legend>
+        <div class="tiles" id="rcCats"></div>
+      </fieldset>
+      <label class="field" id="rcDebtWrap" hidden><span class="lbl">Trả cho khoản nợ nào?</span><select class="txt" id="rcDebt"></select></label>
+      <p class="err" id="rcErr" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" id="rcCancel">Hủy</button>
+        <button class="btn btn-primary" type="submit" id="rcSave">Lưu khoản chi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <nav class="tabbar" id="tabbar" aria-label="Điều hướng"></nav>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/cashflow.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/record.js"></script>
+</body>
+</html>

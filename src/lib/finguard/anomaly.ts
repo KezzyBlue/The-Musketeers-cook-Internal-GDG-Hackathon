@@ -48,6 +48,7 @@ export type PaymentMethod =
 export interface OcrExpenseJson {
   isDeduction: boolean;
   amount?: number | null;
+  merchant?: string | null;
   category?: ExpenseCategory | null;
   paymentMethod?: PaymentMethod | null;
   transactionDate?: string | null;
@@ -59,6 +60,7 @@ export interface OcrExpenseJson {
 export interface ExpenseTransaction {
   id?: string;
   amount: number; // VNĐ, dương
+  merchant?: string | null;
   category: ExpenseCategory | null;
   paymentMethod: PaymentMethod | null;
   transactionDate: string; // YYYY-MM-DD

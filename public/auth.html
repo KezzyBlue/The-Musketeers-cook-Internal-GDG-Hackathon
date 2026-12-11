@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ghi thu chi trong vài giây và xem trước số dư 30 ngày tới, để biết ngày nào tiền xuống thấp nhất.">
+  <meta name="theme-color" content="#090E1B">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FinGuard">
+  <meta property="og:title" content="FinGuard: biết trước ngày nào tiền xuống thấp nhất">
+  <meta property="og:description" content="Ghi thu chi trong vài giây và xem trước số dư 30 ngày tới, để biết ngày nào tiền xuống thấp nhất.">
+  <meta property="og:image" content="https://tsasgra.github.io/demo_website/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Biểu đồ số dư 30 ngày tới của FinGuard, đánh dấu ngày tiền xuống thấp nhất">
+  <meta property="og:locale" content="vi_VN">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Đăng nhập · FinGuard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Big+Shoulders+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/responsive.css">
+  <link rel="stylesheet" href="css/auth.css">
+</head>
+<body data-page="auth">
+  <div class="auth">
+    <section class="side" aria-label="Giới thiệu FinGuard">
+      <div class="note">
+        <svg class="note-art" id="noteArt" aria-hidden="true"></svg>
+        <span class="brand"><span class="brand-mark" id="brandMark"></span>FinGuard</span>
+        <div class="pitch">
+          <h1>Biết trước ngày nào tiền xuống thấp nhất.</h1>
+          <p>Ghi thu chi trong vài giây. FinGuard cộng sẵn trả góp, tiền phòng, hóa đơn sắp đến hạn và vẽ số dư 30 ngày tới cho bạn.</p>
+        </div>
+        <figure class="fc-demo" id="fcDemo" role="img" aria-label="Ví dụ số dư 30 ngày tới: hôm nay 3.600.000 đồng, xuống thấp nhất 860.000 đồng ngày 15/12 khi tiền phòng và MoMo Trả sau cùng đến hạn, rồi tăng lại khi có lương ngày 16/12.">
+          <div class="fc-plot" aria-hidden="true">
+            <svg class="fc-svg" viewBox="0 0 300 100" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="fcFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#E0BE74" stop-opacity=".28"/>
+                  <stop offset="1" stop-color="#E0BE74" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path class="fc-area" id="fcArea"/>
+              <path class="fc-line" id="fcLine"/>
+            </svg>
+            <span class="fc-dot" id="fcDot"></span>
+            <span class="fc-tag fc-now" data-day="0">Hôm nay<b class="num">3.600.000</b></span>
+            <span class="fc-tag fc-low" data-day="12">15/12 còn<b class="num">860.000 đ</b><small>Tiền phòng và MoMo Trả sau cùng đến hạn</small></span>
+            <span class="fc-tag fc-pay" data-day="13">16/12 có lương</span>
+          </div>
+          <div class="fc-axis" aria-hidden="true"><span>3/12</span><span>18/12</span><span>2/1</span></div>
+        </figure>
+      </div>
+    </section>
+
+    <main class="form-side">
+      <div class="card">
+        <div class="seg" role="tablist" aria-label="Đăng nhập hoặc tạo tài khoản">
+          <button type="button" role="tab" id="tab-login" aria-controls="loginForm" aria-selected="true">Đăng nhập</button>
+          <button type="button" role="tab" id="tab-register" aria-controls="registerForm" aria-selected="false" tabindex="-1">Tạo tài khoản</button>
+        </div>
+
+        <form id="loginForm" role="tabpanel" aria-labelledby="tab-login" novalidate>
+          <p class="form-err" role="alert" hidden></p>
+          <label class="f"><span class="lbl">Email</span><input class="txt" type="email" name="email" autocomplete="email" placeholder="ban@email.com" required></label>
+          <label class="f"><span class="lbl">Mật khẩu</span><span class="pw"><input class="txt" type="password" name="password" autocomplete="current-password" required>
+            <button type="button" data-eye aria-label="Hiện mật khẩu"></button></span>
+          </label>
+          <button class="btn btn-primary btn-lg" type="submit">Đăng nhập</button>
+        </form>
+
+        <form id="registerForm" role="tabpanel" aria-labelledby="tab-register" novalidate hidden>
+          <p class="form-err" role="alert" hidden></p>
+          <label class="f"><span class="lbl">Họ và tên</span><input class="txt" name="name" autocomplete="name" placeholder="Nguyễn Văn An" required></label>
+          <label class="f"><span class="lbl">Email</span><input class="txt" type="email" name="email" autocomplete="email" placeholder="ban@email.com" required></label>
+          <label class="f"><span class="lbl">Số điện thoại <small>(không bắt buộc)</small></span><input class="txt" type="tel" name="phone" autocomplete="tel" inputmode="tel" maxlength="16" placeholder="0912 345 678"></label>
+          <label class="f"><span class="lbl">Mật khẩu</span><span class="pw"><input class="txt" type="password" name="password" autocomplete="new-password" minlength="6" required aria-describedby="pwHint"><button type="button" data-eye aria-label="Hiện mật khẩu"></button></span><span class="f-hint" id="pwHint">Ít nhất 6 ký tự</span></label>
+          <details class="opening">
+            <summary>Nhập số tiền bạn đang có <span>(có thể bỏ qua)</span></summary>
+            <div class="in">
+              <p>Để số dư trên FinGuard khớp với thực tế ngay từ đầu.</p>
+              <div class="grid3">
+                <label><span class="lbl">Tiền mặt</span><input class="txt money num" name="cash" inputmode="numeric" placeholder="0"></label>
+                <label><span class="lbl">Ngân hàng</span><input class="txt money num" name="bank" inputmode="numeric" placeholder="0"></label>
+                <label><span class="lbl">Ví điện tử</span><input class="txt money num" name="ewallet" inputmode="numeric" placeholder="0"></label>
+              </div>
+            </div>
+          </details>
+          <button class="btn btn-primary btn-lg" type="submit">Tạo tài khoản</button>
+        </form>
+
+        <section class="demo-box" aria-labelledby="guestTitle">
+          <button class="btn btn-primary btn-lg demo" id="demoBtn" type="button" aria-describedby="demoNote">Dùng tài khoản Demo (có sẵn dữ liệu 90 ngày)</button>
+          <p class="demo-note" id="demoNote">Đăng nhập 1 chạm bằng <b>demo@finguard.vn</b> / <b>demo1234</b>: 90 ngày thu chi, 2 khoản trả góp, 1 hũ tích lũy.</p>
+          <h2 id="guestTitle">Chưa muốn đăng ký?</h2>
+          <p id="guestNote">Dùng tài khoản khách, không cần email. Dữ liệu chỉ lưu trên trình duyệt này: đổi máy hoặc xóa dữ liệu trình duyệt là mất.</p>
+          <button class="btn btn-ghost btn-lg demo" id="guestBtn" type="button" aria-describedby="guestNote">Dùng tài khoản khách</button>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/cashflow.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+</body>
+</html>

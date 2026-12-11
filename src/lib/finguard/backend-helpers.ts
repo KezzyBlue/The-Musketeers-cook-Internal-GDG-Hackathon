@@ -30,14 +30,20 @@ export function getTodayISO(): string {
  * sang đúng kiểu UserFinancialProfile mà cashflow.ts và anomaly.ts yêu cầu.
  */
 export function buildUserProfile(userRow: any, bnplRows: any[]): UserFinancialProfile {
-  const expectedIncomes = Array.isArray(userRow.expectedIncome)
-    ? userRow.expectedIncome
+  const expectedIncomes = Array.isArray(userRow.expectedIncomes) &&
+    (userRow.expectedIncomes.length > 0 || Number(userRow.expectedIncome) <= 0)
+    ? userRow.expectedIncomes
+    : Array.isArray(userRow.expectedIncome)
+      ? userRow.expectedIncome
     : Number(userRow.expectedIncome) > 0
       ? [{ name: "Thu nhập hằng tháng", amount: Number(userRow.expectedIncome), dayOfMonth: 5 }]
       : [];
 
-  const fixedExpenses = Array.isArray(userRow.fixedExpenses)
-    ? userRow.fixedExpenses
+  const fixedExpenses = Array.isArray(userRow.fixedExpenseItems) &&
+    (userRow.fixedExpenseItems.length > 0 || Number(userRow.fixedExpenses) <= 0)
+    ? userRow.fixedExpenseItems
+    : Array.isArray(userRow.fixedExpenses)
+      ? userRow.fixedExpenses
     : Number(userRow.fixedExpenses) > 0
       ? [{ name: "Chi phí cố định", amount: Number(userRow.fixedExpenses), dayOfMonth: 1 }]
       : [];
@@ -45,6 +51,7 @@ export function buildUserProfile(userRow: any, bnplRows: any[]): UserFinancialPr
   return {
     currentBalance: Number(userRow.balance ?? 0),
     minLivingBudget: Number(userRow.minLivingBudget ?? 0),
+    estimatedDailySpend: Number(userRow.estimatedDailySpend ?? 0),
     expectedIncomes,
     fixedExpenses,
     existingDebts: (bnplRows ?? []).map((d) => ({
@@ -70,6 +77,7 @@ export function mapExpenseRows(rows: any[]): ExpenseTransaction[] {
   return (rows ?? []).map((r) => ({
     id: r.id != null ? String(r.id) : undefined,
     amount: Number(r.amount),
+    merchant: r.merchant ?? null,
     category: r.category ?? null,
     paymentMethod: r.paymentMethod ?? null,
     transactionDate: r.transactionDate, // Chuỗi YYYY-MM-DD

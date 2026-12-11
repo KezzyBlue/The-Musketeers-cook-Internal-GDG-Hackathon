@@ -1,0 +1,123 @@
+// Lớp nối các API route Next.js. Mọi trang chỉ gọi FG.backend.*; tài khoản dùng FG.api.request.
+//   POST /api/ocr/extract           FormData { file, mode: "bnpl"|"expense"|"income" } -> { mode, data, parseCheck? }
+//   POST /api/bnpl/analyze          { userId, newBnpl, savingDays? }                    -> { cashflow, health, nudgeMessage }
+//   POST /api/bnpl/confirm          { userId, plan, decision, savingJarOptions? }       -> { ok, bnplCart, goal }
+//   POST /api/transactions/expense  { userId, ocrJson, linkedBnplCartId? }              -> { ok, expense } | 400 { ok:false, reason } | 409
+//   POST /api/transactions/income   { userId, incomeJson }                              -> { ok, income }  | 400 | 409
+//   POST /api/goals                { userId, name, targetAmount, days }                -> { ok, goal }
+//   POST /api/goals/deposit         { userId, goalId, amount }                          -> { ok, goalId, savedAmount, targetAmount, remainingAmount, isCompleted }
+//   GET  /api/dashboard?userId=     -> { profile, cashflow, health, activeDebts, pending48hList, savingJars }
+// USE_MOCK = true: các luồng tài chính chạy trong trình duyệt (FG.backendLocal, js/store.js).
+// USE_MOCK = false: sau khi Backend lưu thành công, bản sao được ghi vào dữ liệu trên máy (FG.backendLocal.mirror)
+// để các trang chưa có API (Sổ giao dịch, Mục tiêu, Tổng quan) cập nhật ngay.
+window.FG = window.FG || {};
+(function (FG) {
+  // Lỗi có mã HTTP và thân JSON của Backend: err.status (400, 404, 409, 500), err.data ({ ok:false, reason } | { error })
+  class ApiError extends Error {
+    constructor(status, data) {
+      super((data && (data.error || data.message)) || 'Máy chủ trả về lỗi ' + status + '.');
+      this.status = status;
+      this.data = data || {};
+      this.reason = this.data.reason || null;
+    }
+  }
+  FG.ApiError = ApiError;
+
+  async function request(method, path, body) {
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    let res;
+    try {
+      res = await fetch(FG.config.API_BASE_URL + path, {
+        method,
+        // FormData: KHÔNG tự đặt Content-Type, trình duyệt tự thêm boundary multipart
+        headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+      });
+    } catch (e) {
+      throw new ApiError(0, { error: 'Không kết nối được Backend (' + (FG.config.API_BASE_URL || 'chưa cấu hình') + '). Kiểm tra server hoặc CORS.' });
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, data);
+    return data;
+  }
+  FG.api = { request };
+
+  const local = () => FG.backendLocal;
+  const remote = () => {
+    if (FG.config.USE_MOCK) return false;
+    const user = FG.auth.currentUser();
+    if (user && user.guest && !FG.config.USER_ID) return false;
+    if (user && String(user.id) === 'demo' && !FG.config.USER_ID) return false;
+    return Boolean((user && user.serverAuth) || FG.config.USER_ID);
+  };
+  const userId = () => {
+    if (!remote()) return (FG.auth.currentUser() || {}).id;
+    const user = FG.auth.currentUser();
+    return user && user.serverAuth ? String(user.id) : FG.config.USER_ID;
+  };
+
+  FG.backend = {
+    isRemote: remote,
+    userId,
+    // file: Blob/File ảnh, name: tên tệp (mock đọc tên tệp để chọn tình huống thử, vd. "...-other.png")
+    ocrExtract(file, mode, name) {
+      if (!remote()) return local().ocrExtract(file, mode, name || file.name || 'image.jpg');
+      const fd = new FormData();
+      fd.append('file', file, name || file.name || 'image.jpg');
+      fd.append('mode', mode);
+      return request('POST', '/api/ocr/extract', fd);
+    },
+    analyzeBnpl(newBnpl, savingDays) {
+      const body = { userId: userId(), newBnpl, savingDays };
+      return remote() ? request('POST', '/api/bnpl/analyze', body) : local().analyze(body);
+    },
+    async confirmBnpl(plan, decision, savingJarOptions) {
+      const body = { userId: userId(), plan, decision, savingJarOptions };
+      if (!remote()) return local().confirm(body);
+      const res = await request('POST', '/api/bnpl/confirm', body);
+      await local().mirror.confirm(body, res);
+      return res;
+    },
+    async createGoal(goal) {
+      if (!remote()) return FG.goals.add(goal);
+      const res = await request('POST', '/api/goals', {
+        userId: userId(),
+        name: goal.name,
+        targetAmount: goal.target,
+        days: goal.days,
+      });
+      return local().mirror.goal(res.goal);
+    },
+    // extra: { linkedBnplCartId, note, account } — note/account chỉ lưu trên máy (Backend chưa có cột)
+    async saveExpense(ocrJson, extra) {
+      extra = extra || {};
+      const body = { userId: userId(), ocrJson };
+      if (extra.linkedBnplCartId != null && extra.linkedBnplCartId !== '') body.linkedBnplCartId = extra.linkedBnplCartId;
+      if (!remote()) return local().saveExpense(body, extra);
+      const res = await request('POST', '/api/transactions/expense', body);
+      await local().mirror.expense(body, res, extra);
+      return res;
+    },
+    async saveIncome(incomeJson, extra) {
+      const body = { userId: userId(), incomeJson };
+      if (!remote()) return local().saveIncome(body, extra || {});
+      const res = await request('POST', '/api/transactions/income', body);
+      await local().mirror.income(body, res, extra || {});
+      return res;
+    },
+    // goalId is the local jar id; remoteId links jars created by either backend goal route.
+    async depositGoal(goalId, amount) {
+      const rid = remote() ? local().remoteGoalId(goalId) : null;
+      if (rid == null) return local().deposit({ userId: userId(), goalId, amount });
+      const res = await request('POST', '/api/goals/deposit', { userId: userId(), goalId: rid, amount });
+      await local().mirror.deposit(goalId, res);
+      return res;
+    },
+    async dashboard() {
+      if (!remote()) return local().dashboard({ userId: userId() });
+      const data = await request('GET', '/api/dashboard?userId=' + encodeURIComponent(userId()));
+      await local().mirror.dashboard(data);
+      return data;
+    },
+  };
+})(window.FG);

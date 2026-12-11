@@ -31,11 +31,12 @@ export async function POST(req: NextRequest) {
 
     // 2. Lọc trùng giao dịch nếu hóa đơn có mã transactionId
     if (tx.transactionId) {
+      const paymentMethod = tx.paymentMethod ?? "OTHER";
       const { data: existing } = await supabaseAdmin
         .from("expense")
         .select("id")
         .eq("userId", userId)
-        .eq("paymentMethod", tx.paymentMethod)
+        .eq("paymentMethod", paymentMethod)
         .eq("transactionId", tx.transactionId)
         .maybeSingle();
 
@@ -53,8 +54,9 @@ export async function POST(req: NextRequest) {
       .insert({
         userId,
         amount: tx.amount,
-        category: tx.category,
-        paymentMethod: tx.paymentMethod,
+        merchant: ocrJson.merchant?.trim() || null,
+        category: tx.category ?? "Khác",
+        paymentMethod: tx.paymentMethod ?? "OTHER",
         transactionDate: tx.transactionDate,
         transactionTime: tx.transactionTime,
         transactionId: tx.transactionId,
@@ -91,9 +93,8 @@ export async function POST(req: NextRequest) {
       if (debtRow) {
         await supabaseAdmin.from("bnplCartLog").insert({
           bnplCartId: debtRow.id,
-          userId,
           amount: tx.amount,
-          paidDate: tx.transactionDate,
+          date: tx.transactionDate,
         });
 
         const nextTerms = Math.max(0, Number(debtRow.remainingTerms ?? 1) - 1);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolveUserId } from "@/lib/auth";
 import type { BnplPlanInput, DebtStatus } from "@/lib/finguard/cashflow";
+import { getTodayISO } from "@/lib/finguard/backend-helpers";
 
 export async function POST(req: NextRequest) {
   try {
@@ -86,6 +87,7 @@ export async function POST(req: NextRequest) {
           goalId: goalData.id,
           userId,
           amount: Math.min(initialCap, targetAmount),
+          date: getTodayISO(),
         });
       }
     }

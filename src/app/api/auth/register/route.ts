@@ -14,6 +14,7 @@ export async function POST(req: NextRequest) {
       name,
       username,
       email,
+      phone_number,
       password,
       balance = 0,
       minLivingBudget = 0,
@@ -23,6 +24,7 @@ export async function POST(req: NextRequest) {
       name?: string;
       username?: string;
       email?: string;
+      phone_number?: string | null;
       password?: string;
       balance?: number;
       minLivingBudget?: number;
@@ -67,13 +69,17 @@ export async function POST(req: NextRequest) {
       .insert({
         name: trimmedName,
         email: normalizedEmail,
+        phone_number: phone_number?.trim() || null,
         passwordHash,
+        onboarded: false,
         balance: Math.max(0, Math.round(Number(balance) || 0)),
         minLivingBudget: Math.max(0, Math.round(Number(minLivingBudget) || 0)),
         estimatedDailySpend: 0,
         save: 0,
         expectedIncome: Math.max(0, Math.round(Number(expectedIncome) || 0)),
         fixedExpenses: Math.max(0, Math.round(Number(fixedExpenses) || 0)),
+        expectedIncomes: [],
+        fixedExpenseItems: [],
       })
       .select()
       .single();

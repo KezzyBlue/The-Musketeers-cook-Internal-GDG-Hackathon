@@ -9,7 +9,7 @@ Tài liệu này hướng dẫn đội ngũ Frontend (Next.js / React) **3 phầ
 
 ## Phần 1: Cách Tích hợp với Backend
 
-Frontend giao tiếp với Backend qua **7 API Route** (cùng nằm trong dự án Next.js nên chỉ cần gọi bằng `fetch("/api/...")`).
+Frontend giao tiếp với Backend qua các API Route (cùng nằm trong dự án Next.js nên chỉ cần gọi bằng `fetch("/api/...")`).
 
 ### 1.1. Bảng Hợp đồng API (Request & Response)
 
@@ -21,6 +21,7 @@ Frontend giao tiếp với Backend qua **7 API Route** (cùng nằm trong dự �
 | **Lưu chi tiêu** | `POST /api/transactions/expense` | JSON:<br>`{ userId, ocrJson, linkedBnplCartId? }` | `{ ok: true, expense }`<br>*(hoặc lỗi `400 { ok: false, reason }` / `409`)* |
 | **Lưu thu nhập** | `POST /api/transactions/income` | JSON:<br>`{ userId, incomeJson }` | `{ ok: true, income }` |
 | **Nạp tiền vào Hũ** | `POST /api/goals/deposit` | JSON:<br>`{ userId, goalId, amount }` | `{ ok: true, goalId, savedAmount, targetAmount, remainingAmount, isCompleted }` |
+| **Tạo Hũ tích lũy** | `POST /api/goals` | JSON:<br>`{ userId, name, targetAmount, days }` | `{ ok: true, goal }` |
 | **Tải Trang chủ Dashboard** | `GET /api/dashboard?userId=...` | Query param: `userId` | `{ profile, cashflow, health, activeDebts, pending48hList, savingJars }` |
 
 ### 1.2. Code mẫu gọi 2 API quan trọng nhất

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { resolveUserId } from "@/lib/auth";
+import { getTodayISO } from "@/lib/finguard/backend-helpers";
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,6 +20,18 @@ export async function POST(req: NextRequest) {
     const amount = Number(incomeJson.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ ok: false, reason: "MISSING_AMOUNT" }, { status: 400 });
+    }
+
+    const transactionDate = String(incomeJson.transactionDate ?? "");
+    if (!transactionDate) {
+      return NextResponse.json({ ok: false, reason: "MISSING_DATE" }, { status: 400 });
+    }
+    const parsedDate = new Date(`${transactionDate}T00:00:00.000Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(transactionDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== transactionDate) {
+      return NextResponse.json({ ok: false, reason: "INVALID_DATE" }, { status: 400 });
+    }
+    if (transactionDate > getTodayISO()) {
+      return NextResponse.json({ ok: false, reason: "FUTURE_DATE" }, { status: 400 });
     }
 
     // 1. Lọc trùng theo transactionId nếu có
@@ -46,7 +59,7 @@ export async function POST(req: NextRequest) {
         amount: Math.round(amount),
         sender: incomeJson.sender ?? null,
         incomeCategory: incomeJson.incomeCategory ?? "Khác",
-        transactionDate: incomeJson.transactionDate,
+        transactionDate,
         transactionTime: incomeJson.transactionTime ?? null,
         transactionId: incomeJson.transactionId?.trim() || null,
       })

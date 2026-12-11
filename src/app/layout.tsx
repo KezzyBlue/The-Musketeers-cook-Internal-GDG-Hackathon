@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FinGuard MVP — Test Backend",
-  description: "Giao diện MVP để kiểm thử các luồng OCR, BNPL, Cashflow và Anomaly Detection",
+  title: "FinGuard — Quản lý dòng tiền",
+  description: "Ghi thu chi, theo dõi khoản trả góp và dự báo dòng tiền.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

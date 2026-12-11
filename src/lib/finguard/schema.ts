@@ -68,6 +68,11 @@ export const expenseSchema: Schema = {
       description: "Số tiền bị trừ bằng VNĐ, số nguyên dương, bỏ dấu chấm/phẩy ngăn cách. null nếu không rõ",
       nullable: true,
     },
+    merchant: {
+      type: Type.STRING,
+      description: "Tên cửa hàng / đơn vị nhận tiền nếu có trong ảnh",
+      nullable: true,
+    },
     category: {
       type: Type.STRING,
       enum: [
