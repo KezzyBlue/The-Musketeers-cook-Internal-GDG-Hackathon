@@ -14,7 +14,7 @@ To use a separate backend, pass its base URL and an existing database user ID:
 /index.html?api=http://localhost:3001&userId=123
 ```
 
-The API routes currently accept the user ID for data requests. Cookie-based login works best when the frontend and backend share an origin. For separate ports, use the included proxy:
+The API routes accept the `userId` query/body value only when the backend runs in development (`next dev`). A production build (`next build` + `next start`, Vercel) ignores it and requires the login cookie, so nobody can read or change another user's data by guessing an ID. Cookie-based login works best when the frontend and backend share an origin. For separate ports, use the included proxy:
 
 ```powershell
 $env:BACKEND_URL = 'http://localhost:3001'

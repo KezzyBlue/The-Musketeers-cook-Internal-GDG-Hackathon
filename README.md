@@ -11,7 +11,7 @@ FinGuard is a Next.js application with a static HTML/CSS/JavaScript interface, N
 
 The root page redirects to the static dashboard at `/index.html`. On the Next.js origin, frontend requests use the local `/api/*` routes automatically. Account registration, login, onboarding profile updates, OCR, BNPL, transactions, deposits, and dashboard data use those routes.
 
-Use `?mock=1` to run the browser-only demo engine. The Demo and Guest accounts remain local to the browser. For a separate backend, set `?api=https://<backend>&userId=<database-user-id>`; same-origin hosting or the included proxy is required for cookie-based account sessions.
+Use `?mock=1` to run the browser-only demo engine. The Demo and Guest accounts remain local to the browser. For a separate backend in development (`next dev`), set `?api=https://<backend>&userId=<database-user-id>` (production ignores `userId` and requires the login cookie); same-origin hosting or the included proxy is required for cookie-based account sessions.
 
 ## Project layout
 

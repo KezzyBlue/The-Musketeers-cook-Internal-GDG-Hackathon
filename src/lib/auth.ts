@@ -87,8 +87,9 @@ export function getSessionFromRequest(req: NextRequest): SessionPayload | null {
 }
 
 /**
- * Ưu tiên lấy userId từ session cookie; nếu chưa đăng nhập (chế độ demo/API test),
- * fallback sang fallbackUserId truyền từ query/body.
+ * Lấy userId từ session cookie. Chỉ khi chạy dev (next dev, API test bằng ?userId=) mới
+ * fallback sang fallbackUserId truyền từ query/body; bản production bắt buộc đăng nhập,
+ * nếu không ai biết userId cũng đọc/sửa/xóa được dữ liệu của người khác.
  */
 export function resolveUserId(
   req: NextRequest,
@@ -96,6 +97,7 @@ export function resolveUserId(
 ): string | null {
   const session = getSessionFromRequest(req);
   if (session?.userId) return session.userId;
+  if (process.env.NODE_ENV === "production") return null;
   if (fallbackUserId != null && String(fallbackUserId).trim() !== "") {
     return String(fallbackUserId).trim();
   }
