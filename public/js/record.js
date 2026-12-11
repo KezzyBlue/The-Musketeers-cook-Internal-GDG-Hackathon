@@ -430,7 +430,10 @@
     const d = res.data || {};
     rc.mode = res.mode === 'income' ? 'income' : 'expense';
     rc.data = d;
-    rc.serverReason = null;
+    rc.serverReason =
+      rc.mode === 'expense' && res.parseCheck && !res.parseCheck.ok
+        ? res.parseCheck.reason
+        : null;
     rc.override = false;
     const inc = rc.mode === 'income';
     $('rcTitle').textContent = inc ? 'Kiểm tra khoản thu' : 'Kiểm tra khoản chi';

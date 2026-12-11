@@ -59,9 +59,9 @@ window.FG = window.FG || {};
   FG.backend = {
     isRemote: remote,
     userId,
-    // file: Blob/File ảnh, name: tên tệp (mock đọc tên tệp để chọn tình huống thử, vd. "...-other.png")
+    // OCR không gắn với tài khoản: dùng API thật khi backend được cấu hình, kể cả phiên Demo/Khách.
     ocrExtract(file, mode, name) {
-      if (!remote()) return local().ocrExtract(file, mode, name || file.name || 'image.jpg');
+      if (FG.config.USE_MOCK) return local().ocrExtract(file, mode, name || file.name || 'image.jpg');
       const fd = new FormData();
       fd.append('file', file, name || file.name || 'image.jpg');
       fd.append('mode', mode);
