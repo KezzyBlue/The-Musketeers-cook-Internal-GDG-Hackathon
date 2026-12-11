@@ -88,6 +88,22 @@ window.FG = window.FG || {};
       });
       return local().mirror.goal(res.goal);
     },
+    async deleteGoal(goalId) {
+      const remoteId = remote() ? local().remoteGoalId(goalId) : null;
+      if (remoteId == null) return FG.goals.remove(goalId);
+      const query = new URLSearchParams({ goalId: String(remoteId), userId: String(userId()) });
+      const res = await request('DELETE', '/api/goals?' + query.toString());
+      await FG.goals.remove(goalId);
+      return res;
+    },
+    async closeGoal(goalId) {
+      const remoteId = remote() ? local().remoteGoalId(goalId) : null;
+      if (remoteId == null) return FG.goals.update(goalId, { status: 'done', isClosed: true });
+      const query = new URLSearchParams({ goalId: String(remoteId), userId: String(userId()) });
+      const res = await request('PATCH', '/api/goals?' + query.toString());
+      await FG.goals.update(goalId, { status: 'done', isClosed: true });
+      return res;
+    },
     // extra: { linkedBnplCartId, note, account } — note/account chỉ lưu trên máy (Backend chưa có cột)
     async saveExpense(ocrJson, extra) {
       extra = extra || {};

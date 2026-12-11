@@ -759,6 +759,9 @@ body.first-run .nav,body.first-run .topbar-end .btn,body.first-run .tabbar{displ
 .jar-bar i{display:block;height:100%;border-radius:0;background:linear-gradient(90deg,var(--btn),var(--accent));transition:width .5s cubic-bezier(.2,.7,.2,1)}
 .jar.is-ready .jar-bar i{background:var(--income)}
 .jar.is-ready{border-color:color-mix(in srgb,var(--income) 40%,transparent)}
+.jar.is-closed{border-color:color-mix(in srgb,var(--accent) 38%,var(--line));background:var(--surface-2)}
+.jar.is-closed .jar-bar i{background:var(--muted)}
+.jar.is-closed .jar-meta svg{color:var(--accent)}
 .jar-meta{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-size:13.5px;color:var(--muted)}
 .jar-meta b{color:var(--text);font-weight:600}
 .jar-meta svg{color:var(--income);flex:none}

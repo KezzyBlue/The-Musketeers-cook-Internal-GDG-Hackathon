@@ -22,6 +22,8 @@ Frontend giao tiếp với Backend qua các API Route (cùng nằm trong dự á
 | **Lưu thu nhập** | `POST /api/transactions/income` | JSON:<br>`{ userId, incomeJson }` | `{ ok: true, income }` |
 | **Nạp tiền vào Hũ** | `POST /api/goals/deposit` | JSON:<br>`{ userId, goalId, amount }` | `{ ok: true, goalId, savedAmount, targetAmount, remainingAmount, isCompleted }` |
 | **Tạo Hũ tích lũy** | `POST /api/goals` | JSON:<br>`{ userId, name, targetAmount, days }` | `{ ok: true, goal }` |
+| **Bỏ Hũ tích lũy** | `DELETE /api/goals?goalId=...&userId=...` | Query params: `goalId`, `userId` | `{ ok: true, goalId }` *(lưu trữ hũ, giữ lịch sử nạp)* |
+| **Khóa Hũ sau khi mua** | `PATCH /api/goals?goalId=...&userId=...` | Query params: `goalId`, `userId` | `{ ok: true, goalId, isClosed: true }` *(giữ hũ trong danh sách, khóa nạp thêm)* |
 | **Tải Trang chủ Dashboard** | `GET /api/dashboard?userId=...` | Query param: `userId` | `{ profile, cashflow, health, activeDebts, pending48hList, savingJars }` |
 
 ### 1.2. Code mẫu gọi 2 API quan trọng nhất

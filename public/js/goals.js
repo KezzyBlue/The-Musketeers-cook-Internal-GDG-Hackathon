@@ -28,12 +28,13 @@
 
   // ---------- Hũ ----------
   function jarCard(g) {
+    const closed = g.isClosed || g.status === 'done';
     const pct = Math.min(100, Math.round((g.saved / g.target) * 100)) || 0;
     const left = Math.max(0, g.target - g.saved);
     const daysLeft = g.perDay ? Math.ceil(left / g.perDay) : null;
     const ready = g.saved >= g.target;
     const chips = [g.perDay, 50000, 100000].filter((v, i, a) => v > 0 && a.indexOf(v) === i);
-    return `<article class="jar${ready ? ' is-ready' : ''}" data-id="${FG.esc(g.id)}">
+    return `<article class="jar${closed ? ' is-closed' : ready ? ' is-ready' : ''}" data-id="${FG.esc(g.id)}">
       <div class="jar-h">
         <span class="jar-ic">${FG.icon(g.source === 'bnpl' ? 'cart' : 'jar', 19)}</span>
         <div><h3>${FG.esc(g.name)}</h3><p>${g.source === 'bnpl' ? 'Mua thẳng thay vì trả góp' : 'Tích lũy'}${g.link && g.link.platform ? ', thay cho ' + FG.esc(g.link.platform) : ''}</p></div>
@@ -41,9 +42,11 @@
       </div>
       <p class="jar-amt num"><b>${num(g.saved)}</b><span>/ ${num(g.target)} đ</span></p>
       <div class="jar-bar" role="progressbar" aria-label="Đã để ${pct}%" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-      <p class="jar-meta">${ready ? `${FG.icon('check', 15)}Đủ tiền rồi. Mua thẳng, không cần trả góp.` : `Mỗi ngày <b class="num">${num(g.perDay)} đ</b>, còn ${daysLeft} ngày nữa đủ.`}</p>
+      <p class="jar-meta">${closed ? `${FG.icon('shield', 15)}Đã khóa sau khi mua.` : ready ? `${FG.icon('check', 15)}Đủ tiền rồi. Mua thẳng, không cần trả góp.` : `Mỗi ngày <b class="num">${num(g.perDay)} đ</b>, còn ${daysLeft} ngày nữa đủ.`}</p>
       ${
-        ready
+        closed
+          ? '<div class="jar-act"><span class="chip-btn" aria-label="Hũ đã khóa">Đã khóa</span></div>'
+          : ready
           ? `<div class="jar-act"><button class="btn btn-primary" type="button" data-buy>Đã mua bằng tiền trong hũ</button></div>`
           : `<div class="jar-act">${chips.map((v) => `<button class="chip-btn solid" type="button" data-dep="${v}">+${num(v)}</button>`).join('')}<button class="chip-btn" type="button" data-other>Số khác</button></div>
              <form class="jar-other" data-otherform hidden><input class="txt num" inputmode="numeric" placeholder="Số tiền" aria-label="Số tiền để vào hũ ${FG.esc(g.name)}"><button class="btn btn-primary" type="submit">Để vào hũ</button></form>`
@@ -51,11 +54,13 @@
     </article>`;
   }
   function renderJars() {
-    const active = goals.filter((g) => g.status !== 'done');
+    const active = goals.filter((g) => !g.isClosed && g.status !== 'done');
+    const closed = goals.filter((g) => g.isClosed || g.status === 'done');
     const perDay = active.filter((g) => g.saved < g.target).reduce((a, g) => a + (g.perDay || 0), 0);
     $('jarsNote').textContent = perDay ? `Mỗi ngày để riêng ${num(perDay)} đ` : '';
     $('jarList').innerHTML =
       active.map(jarCard).join('') +
+      closed.map(jarCard).join('') +
       `<button class="jar jar-new" type="button" data-new>${FG.icon('plus', 22)}<b>Tạo hũ mới</b><span>Để dành mua thẳng món bạn thích, thay vì trả góp.</span></button>`;
     $('jarList').querySelectorAll('[data-otherform] input').forEach((i) => FG.money.bind(i));
   }
@@ -105,29 +110,48 @@
         danger: true,
       });
       if (!yes) return;
-      await FG.goals.remove(g.id);
-      await reload();
-      FG.toast('Đã bỏ hũ ' + g.name);
+      try {
+        await FG.backend.deleteGoal(g.id);
+        await reload();
+        FG.toast('Đã bỏ hũ ' + g.name);
+      } catch (err) {
+        FG.toast('Chưa xóa được hũ: ' + (err.message || 'Thử lại sau.'));
+      }
       return;
     }
     if (e.target.closest('[data-buy]')) {
+      const buyButton = e.target.closest('[data-buy]');
       const yes = await FG.confirm({
         title: `Mua ${g.name}?`,
         body: `FinGuard ghi một khoản chi <b>${num(g.saved)} đ</b> (Mua sắm, ví điện tử) và đóng hũ này.`,
         ok: 'Ghi khoản chi',
       });
       if (!yes) return;
+      buyButton.disabled = true;
+      let expenseRecorded = false;
       try {
+        const transactionId = 'JAR-' + String(g.remoteId != null ? g.remoteId : g.id);
         await FG.backend.saveExpense(
-          { isDeduction: true, amount: g.saved, category: 'Mua sắm', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId: null },
+          { isDeduction: true, amount: g.saved, category: 'Mua sắm', paymentMethod: 'MOMO', transactionDate: FG.date.today(), transactionTime: null, transactionId },
           { note: g.name + ' (mua thẳng từ hũ)', account: 'ewallet', category: 'shopping' }
         );
+        expenseRecorded = true;
       } catch (err) {
-        return FG.toast(err.message);
+        // Nếu lần trước đã ghi khoản chi nhưng chưa đóng được hũ, cho phép thử đóng lại mà không ghi trùng.
+        if (err.reason === 'DUPLICATE_TRANSACTION') expenseRecorded = true;
+        else {
+          buyButton.disabled = false;
+          return FG.toast(err.message);
+        }
       }
-      await FG.goals.update(g.id, { status: 'done', saved: 0, doneAt: new Date().toISOString() });
+      try {
+        await FG.backend.closeGoal(g.id);
+      } catch (err) {
+        buyButton.disabled = false;
+        return FG.toast(expenseRecorded ? 'Khoản chi đã ghi nhận; chưa khóa được hũ. Bấm lại để thử khóa hũ.' : err.message);
+      }
       await reload();
-      FG.toast('Đã ghi khoản chi và đóng hũ ' + g.name);
+      FG.toast('Đã ghi khoản chi và khóa hũ ' + g.name);
     }
   });
   $('jarList').addEventListener('submit', (e) => {

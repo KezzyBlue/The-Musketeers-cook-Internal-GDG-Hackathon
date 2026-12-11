@@ -33,7 +33,7 @@ Then open `http://localhost:3000`. The proxy forwards requests and auth cookies 
 | OCR for BNPL, expenses, and income | `POST /api/ocr/extract` |
 | Analyze / confirm BNPL decision | `POST /api/bnpl/analyze`, `POST /api/bnpl/confirm` |
 | Save expense / income | `POST /api/transactions/expense`, `POST /api/transactions/income` |
-| Create a standalone saving jar | `POST /api/goals` |
+| Create / remove / close a saving jar | `POST /api/goals`, `DELETE /api/goals?goalId=...`, `PATCH /api/goals?goalId=...` |
 | Deposit to a backend saving jar | `POST /api/goals/deposit` |
 
 Profile setup stores the recurring income and fixed-expense schedules, monthly living-spend estimate, and safety buffer. Transactions, debt decisions, and saving-jar creation/deposits use their route handlers for registered accounts. Demo/Guest data remains in browser storage.

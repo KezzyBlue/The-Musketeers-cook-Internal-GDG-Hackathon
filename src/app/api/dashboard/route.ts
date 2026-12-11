@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
         .select("*")
         .eq("userId", userId)
         .gte("transactionDate", fromDateISO),
-      supabaseAdmin.from("goals").select("*").eq("userId", userId),
+      supabaseAdmin.from("goals").select("*").eq("userId", userId).eq("isArchived", false),
       supabaseAdmin.from("saveGoals").select("*").eq("userId", userId),
     ]);
 
@@ -69,6 +69,7 @@ export async function GET(req: NextRequest) {
       return {
         id: g.id,
         bnplCartId: g.bnplCartId,
+        isClosed: Boolean(g.isClosed),
         name: g.name,
         targetAmount,
         savedAmount,

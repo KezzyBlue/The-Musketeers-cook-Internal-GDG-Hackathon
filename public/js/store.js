@@ -958,7 +958,9 @@ window.FG = window.FG || {};
         }
 
         const localGoals = await FG.goals.list();
-        for (const row of data.savingJars || []) {
+        const remoteGoals = data.savingJars || [];
+        const remoteGoalIds = new Set(remoteGoals.map((row) => String(row.id)));
+        for (const row of remoteGoals) {
           const target = Number(row.targetAmount) || 0;
           const saved = Number(row.savedAmount) || 0;
           const next = {
@@ -967,7 +969,8 @@ window.FG = window.FG || {};
             saved,
             perDay: Number(row.dailySavingAmount) || 0,
             days: Number(row.dailySavingAmount) > 0 ? Math.max(1, Math.ceil(Math.max(0, target - saved) / Number(row.dailySavingAmount))) : 1,
-            status: saved >= target ? 'ready' : 'saving',
+            status: row.isClosed ? 'done' : saved >= target ? 'ready' : 'saving',
+            isClosed: Boolean(row.isClosed),
             source: row.bnplCartId == null ? 'manual' : 'bnpl',
             remoteId: row.id,
             ...(row.bnplCartId != null ? { bnplCartId: row.bnplCartId } : {}),
@@ -975,6 +978,11 @@ window.FG = window.FG || {};
           const existing = localGoals.find((item) => String(item.remoteId) === String(row.id));
           if (existing) await FG.goals.update(existing.id, next);
           else await FG.goals.add(next);
+        }
+        for (const existing of localGoals) {
+          if (existing.remoteId != null && !remoteGoalIds.has(String(existing.remoteId))) {
+            await FG.goals.remove(existing.id);
+          }
         }
 
         const localCooldowns = read(K.cool(uid()), []);

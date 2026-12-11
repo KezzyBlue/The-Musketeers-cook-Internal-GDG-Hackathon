@@ -23,6 +23,8 @@ export async function POST(req: NextRequest) {
       .select("*")
       .eq("id", goalId)
       .eq("userId", userId)
+      .eq("isArchived", false)
+      .eq("isClosed", false)
       .single();
 
     if (goalError || !goal) {
