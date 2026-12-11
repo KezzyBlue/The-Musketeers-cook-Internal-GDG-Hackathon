@@ -954,7 +954,7 @@ select.txt::-ms-expand{display:none}
 .risk-toggle svg{transition:transform .15s;color:var(--faint)}
 .risk-toggle[aria-expanded="true"] svg{transform:rotate(90deg)}
 #riskBody{padding:16px 2px 0}
-.risk-metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:0}
+.risk-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0}
 .risk-metrics div{padding:12px 14px;border-radius:var(--r-md);background:var(--surface-2)}
 .risk-metrics dt{font-size:12.5px;color:var(--muted)}
 .risk-metrics dd{margin:4px 0 0;font-family:var(--display);font-size:22px;font-weight:700}

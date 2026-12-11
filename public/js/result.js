@@ -192,11 +192,9 @@
   function renderRisk() {
     const h = r.health;
     const m = h.metrics;
-    const pct = (v) => (v == null ? 'Chưa có thu nhập' : Math.round(v * 100) + '%');
     $('riskToggle').innerHTML = `<span>Xem chi tiết phân tích rủi ro (${h.alerts.length} cảnh báo)</span>${FG.icon('chevR', 18)}`;
     $('riskBody').innerHTML = `
       <dl class="risk-metrics">
-        <div><dt>Tỷ lệ trả nợ / thu nhập (DSR)</dt><dd class="num">${pct(m.dsr)} <span aria-hidden="true">→</span><span class="sr-only"> lên </span> <b>${pct(m.dsrAfterNewBnpl)}</b></dd></div>
         <div><dt>Số khoản nợ nếu chốt thêm</dt><dd class="num">${m.activeDebtCount} khoản</dd></div>
         <div><dt>Tổng dư nợ còn lại</dt><dd class="num">${money(m.remainingDebtTotal)}</dd></div>
         <div><dt>Thu nhập tháng</dt><dd class="num">${money(m.monthlyIncome)}</dd></div>

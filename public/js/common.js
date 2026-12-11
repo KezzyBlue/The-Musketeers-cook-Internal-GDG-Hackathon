@@ -158,17 +158,6 @@ window.FG = window.FG || {};
   FG.provider = (code) => (FG.PROVIDERS.find((p) => p.code === code) || FG.PROVIDERS[FG.PROVIDERS.length - 1]).name;
   FG.providerCode = (name) => (FG.PROVIDERS.find((p) => p.name === name || p.code === name) || FG.PROVIDERS[FG.PROVIDERS.length - 1]).code;
 
-  // Giá trị "paymentMethod" của expenseSchema (chỉ để Backend lọc trùng hóa đơn, không tách số dư theo nguồn)
-  FG.PAYMENT_METHODS = [
-    { code: 'MOMO', name: 'MoMo' },
-    { code: 'ZALOPAY', name: 'ZaloPay' },
-    { code: 'BANK', name: 'Ngân hàng' },
-    { code: 'CARD', name: 'Thẻ' },
-    { code: 'CASH', name: 'Tiền mặt' },
-    { code: 'SPAYLATER', name: 'SPayLater' },
-    { code: 'MOMO_TRA_SAU', name: 'MoMo Trả sau' },
-    { code: 'OTHER', name: 'Khác' },
-  ];
   FG.statusPill = (status, text) => {
     const s = (FG.STATUS && FG.STATUS[status]) || { label: status, cls: '' };
     return `<span class="pill ${s.cls}"><i aria-hidden="true"></i>${FG.esc(text || s.label)}</span>`;

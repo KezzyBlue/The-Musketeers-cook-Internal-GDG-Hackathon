@@ -326,10 +326,8 @@
   const rc = { mode: 'expense', data: {}, serverReason: null, override: false };
   const rcModal = $('rcModal');
   $('rcClose').innerHTML = FG.icon('x', 18);
-  $('rcPay').innerHTML = FG.PAYMENT_METHODS.map((p) => `<label class="chip"><input type="radio" name="rcPay" value="${p.code}"><span>${p.name}</span></label>`).join('');
   FG.money.bind($('rcAmount'), () => ((rc.serverReason = null), paintReview()));
   ['rcDate', 'rcTime', 'rcRef', 'rcParty'].forEach((id) => $(id).addEventListener('input', () => ((rc.serverReason = null), paintReview())));
-  $('rcPay').addEventListener('change', () => ((rc.serverReason = null), paintReview()));
   $('rcDate').max = FG.date.today();
   // Gemini nhận nhầm loại ảnh: người dùng tự xác nhận đây là khoản chi/thu thật để nhập tiếp
   $('rcOverride').addEventListener('change', (e) => {
@@ -355,7 +353,7 @@
       transactionId: $('rcRef').value.trim() || null,
     };
     if (rc.mode === 'expense')
-      return { isDeduction: !!rc.data.isDeduction || rc.override, ...base, merchant: $('rcParty').value.trim() || null, category: rcCategory(), paymentMethod: ($('rcPay').querySelector('input:checked') || {}).value || null };
+      return { isDeduction: !!rc.data.isDeduction || rc.override, ...base, merchant: $('rcParty').value.trim() || null, category: rcCategory(), paymentMethod: rc.data.paymentMethod || 'OTHER' };
     return { isIncome: !!rc.data.isIncome || rc.override, ...base, sender: $('rcParty').value.trim() || null, incomeCategory: rcCategory() };
   }
   // Lỗi hiện tại: chi tiêu chạy đúng parseExpenseOcr của Backend (FG.engine), thu nhập theo luật của /transactions/income
@@ -435,8 +433,6 @@
     $('rcDate').value = d.transactionDate || '';
     $('rcTime').value = d.transactionTime || '';
     $('rcRef').value = d.transactionId || '';
-    $('rcPayField').hidden = inc;
-    $('rcPay').querySelectorAll('input').forEach((i) => (i.checked = i.value === (d.paymentMethod || 'OTHER')));
     // Thẻ danh mục 1 chạm: đúng enum của schema.ts, tự chọn danh mục Gemini đoán
     const picked = inc ? d.incomeCategory : d.category;
     const cats = FG.CATEGORIES[rc.mode].filter((c) => !c.custom);
