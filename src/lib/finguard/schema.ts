@@ -48,6 +48,20 @@ export const bnplCartSchema: Schema = {
         "Phụ phí / lãi mỗi kỳ (VNĐ) nếu ảnh ghi rõ, vd \"Gồm 4.042đ phí / kỳ\" thì 4042. Đây là phần đã nằm trong amountPerTerm, không phải tiền cộng thêm. null nếu 0% lãi / miễn phí hoặc ảnh không ghi.",
       nullable: true,
     },
+    termOptions: {
+      type: Type.ARRAY,
+      description:
+        "TẤT CẢ các gói kỳ hạn hiển thị trên ảnh, kể cả gói không được chọn, mỗi gói một phần tử với số đúng như màn hình. Vd bảng SPayLater \"137.000đ x 1 kỳ, 72.542đ x 2 kỳ, 49.709đ x 3 kỳ\" thì [{term:1,amountPerTerm:137000},{term:2,amountPerTerm:72542},{term:3,amountPerTerm:49709}]. Ảnh không có bảng kỳ hạn thì null.",
+      nullable: true,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          term: { type: Type.INTEGER, description: "Số kỳ của gói, vd 6 trong \"x 6 kỳ\"" },
+          amountPerTerm: { type: Type.INTEGER, description: "Tiền mỗi kỳ của gói này như màn hình (VNĐ, đã gồm phí)" },
+        },
+        required: ["term", "amountPerTerm"],
+      },
+    },
     dueDayOfMonth: {
       type: Type.INTEGER,
       description: "Ngày đến hạn hàng tháng (1-31). CHỈ điền nếu ảnh ghi rõ, nếu không thì null.",

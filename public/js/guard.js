@@ -15,14 +15,36 @@
   const REQUIRED = { selectedTerm: 'Số kỳ', amountPerTerm: 'Tiền mỗi kỳ', dueDayOfMonth: 'Hạn trả hàng tháng' };
   const SCREEN = { cart: 'Giỏ hàng', checkout: 'Trang thanh toán', term_selection: 'Bảng chọn kỳ hạn', order_confirmation: 'Đơn đã chốt' };
   let screenType = 'cart';
+  // Phí/lãi mỗi kỳ (VNĐ): SPayLater thu cùng một mức ở mọi gói ≥ 2 kỳ, gói 1 kỳ 0% phí
+  let fee = 0;
+  // Số kỳ → tiền mỗi kỳ đúng như bảng kỳ hạn trên ảnh (hoặc số người dùng đã sửa tay)
+  let shown = {};
+  const term = () => Number(($('fTerm').querySelector('input:checked') || {}).value) || 0;
+  // Tiền mỗi kỳ = giá gốc / số kỳ + phí mỗi kỳ (khớp bảng SPayLater: 137.000đ × 6 kỳ → 22.833 + 4.042 = 26.875đ)
+  const perTerm = (price, n) => Math.round(price / n) + (n > 1 ? fee : 0);
+  // Ưu tiên số trên ảnh; gói ảnh không có thì tính theo công thức (chưa có giá gốc thì để trống)
+  const amountFor = (n, price) => shown[n] || (price > 0 ? perTerm(price, n) : 0);
+  // Phí mỗi kỳ = tiền mỗi kỳ trên ảnh − giá gốc / số kỳ, lấy từ một gói ≥ 2 kỳ bất kỳ
+  const deriveFee = (price) => {
+    const n = Object.keys(shown).map(Number).find((k) => k > 1);
+    return n && price > 0 ? Math.max(0, shown[n] - Math.round(price / n)) : 0;
+  };
+  // Người dùng sửa tiền mỗi kỳ / giá gốc: ghi nhớ số mới rồi suy lại phí
+  function syncFee() {
+    const n = term();
+    const amt = FG.money.parse($('fAmount').value);
+    if (n && amt > 0) shown[n] = amt;
+    else delete shown[n];
+    fee = deriveFee(FG.money.parse($('fPrice').value)) || fee;
+  }
 
   $('dropIc').innerHTML = FG.icon('cart', 30);
   $('sampleBtn').innerHTML = FG.icon('image', 17) + 'Giỏ hàng mẫu';
   $('manualBtn').innerHTML = FG.icon('edit', 17) + 'Nhập tay';
   $('fDay').innerHTML = '<option value="">Chọn ngày</option>' + Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">Ngày ${i + 1}</option>`).join('');
   $('fPlat').innerHTML = FG.PROVIDERS.map((p) => `<label class="chip"><input type="radio" name="plat" value="${p.code}"><span>${p.name}</span></label>`).join('');
-  const termChips = (extra) =>
-    ($('fTerm').innerHTML = [...new Set([...TERMS, ...(extra ? [extra] : [])])]
+  const termChips = (extra = []) =>
+    ($('fTerm').innerHTML = [...new Set([...TERMS, ...extra.filter((n) => Number.isInteger(n) && n >= 1)])]
       .sort((a, b) => a - b)
       .map((n) => `<label class="chip"><input type="radio" name="term" value="${n}"><span>${n} kỳ</span></label>`)
       .join(''));
@@ -99,13 +121,24 @@
     $('fName').value = d.itemName || '';
     const code = FG.PROVIDERS.some((p) => p.code === d.provider) ? d.provider : 'OTHER';
     $('fPlat').querySelector(`input[value="${d.provider ? code : 'SPAYLATER'}"]`).checked = true;
-    termChips(d.selectedTerm && !TERMS.includes(d.selectedTerm) ? d.selectedTerm : null);
-    const t = $('fTerm').querySelector(`input[value="${d.selectedTerm}"]`);
+    const n = d.selectedTerm;
+    shown = {};
+    (Array.isArray(d.termOptions) ? d.termOptions : []).forEach((o) => {
+      if (o && Number.isInteger(o.term) && o.term >= 1 && o.amountPerTerm > 0) shown[o.term] = o.amountPerTerm;
+    });
+    termChips([n, ...Object.keys(shown).map(Number)]);
+    const t = $('fTerm').querySelector(`input[value="${n}"]`);
     if (t) t.checked = true;
-    FG.money.set($('fAmount'), d.amountPerTerm || 0);
-    // Không có giá gốc nhưng có phí mỗi kỳ: giá gốc = (tiền mỗi kỳ − phí mỗi kỳ) × số kỳ
-    const base = d.feePerTerm > 0 && d.amountPerTerm > d.feePerTerm && d.selectedTerm ? (d.amountPerTerm - d.feePerTerm) * d.selectedTerm : 0;
-    FG.money.set($('fPrice'), d.itemPrice || base);
+    // Không có giá gốc: lấy gói 1 kỳ (0% phí) trên ảnh, hoặc (tiền mỗi kỳ − phí mỗi kỳ) × số kỳ
+    const base = d.feePerTerm > 0 && d.amountPerTerm > d.feePerTerm && n ? (d.amountPerTerm - d.feePerTerm) * n : 0;
+    const price = d.itemPrice || shown[1] || base;
+    FG.money.set($('fPrice'), price);
+    fee = d.feePerTerm > 0 ? d.feePerTerm : deriveFee(price);
+    // Số của đúng gói đang chọn trên bảng kỳ hạn > công thức giá gốc + phí > số AI đọc (có thể là dòng kỳ hạn khác)
+    const amt = shown[n] || (price > 0 && fee > 0 && n > 1 ? perTerm(price, n) : d.amountPerTerm || 0);
+    if (n >= 1 && amt > 0) shown[n] = amt;
+    if (!fee) fee = deriveFee(price);
+    FG.money.set($('fAmount'), amt);
     $('fRemain').value = d.remainingTerms || d.selectedTerm || '';
     $('fDay').value = d.dueDayOfMonth >= 1 && d.dueDayOfMonth <= 31 ? String(d.dueDayOfMonth) : '';
     $('rvShot').hidden = !thumb;
@@ -185,10 +218,15 @@
       }.`;
     }
   }
-  FG.money.bind($('fPrice'), paint);
-  FG.money.bind($('fAmount'), paint);
+  const edited = () => (syncFee(), paint());
+  FG.money.bind($('fPrice'), edited);
+  FG.money.bind($('fAmount'), edited);
   $('fRemain').addEventListener('input', paint);
-  $('fTerm').addEventListener('change', paint);
+  // Đổi số kỳ: lấy tiền mỗi kỳ của đúng gói đó, không giữ số của kỳ hạn cũ (không biết thì để trống cho người dùng điền)
+  $('fTerm').addEventListener('change', () => {
+    FG.money.set($('fAmount'), amountFor(term(), FG.money.parse($('fPrice').value)));
+    paint();
+  });
   ['fDay', 'fPlat', 'fName'].forEach((id) => $(id).addEventListener(id === 'fName' ? 'input' : 'change', paint));
 
   const firstMissing = (st) => st.missing.length && $('review').querySelector(`[data-f="${st.missing[0]}"] input, [data-f="${st.missing[0]}"] select`);

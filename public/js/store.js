@@ -872,7 +872,7 @@ window.FG = window.FG || {};
       if (/danger|laptop/.test(n))
         return { screenType: 'term_selection', provider: 'KREDIVO', itemName: 'Laptop gaming', itemPrice: 15990000, totalPayable: 17390004, selectedTerm: 12, amountPerTerm: 1449167, feePerTerm: 116667, dueDayOfMonth: 15, isZeroInterest: false };
       // Tiền mỗi kỳ hiển thị đã gồm phí: 420.000 = 1.200.000 / 3 + 20.000; tổng = 420.000 × 3
-      return { screenType: 'cart', provider: 'SPAYLATER', itemName: 'Giày Sneaker trắng', itemPrice: 1200000, totalPayable: 1260000, selectedTerm: 3, amountPerTerm: 420000, feePerTerm: 20000, dueDayOfMonth: null, isZeroInterest: false };
+      return { screenType: 'cart', provider: 'SPAYLATER', itemName: 'Giày Sneaker trắng', itemPrice: 1200000, totalPayable: 1260000, selectedTerm: 3, amountPerTerm: 420000, feePerTerm: 20000, termOptions: [{ term: 1, amountPerTerm: 1200000 }, { term: 2, amountPerTerm: 620000 }, { term: 3, amountPerTerm: 420000 }, { term: 6, amountPerTerm: 220000 }, { term: 12, amountPerTerm: 120000 }], dueDayOfMonth: null, isZeroInterest: false };
     }
     if (mode === 'expense') {
       const base = { isDeduction: true, amount: 45000, merchant: 'Quán Cơm Tấm 79', category: 'Ăn uống', paymentMethod: 'MOMO', transactionDate: today, transactionTime: '12:15', transactionId: 'MM' + compact(today) + '1215' };
